@@ -136,3 +136,7 @@ or unavailable upstream. The gateway allows up to 30 seconds for the
 knowledge-base list and 60 seconds for a search, plus up to 25 seconds to
 exchange the VOS identity. The composer waits up to 90 seconds for a search.
 Responses include `Cache-Control: no-store`.
+
+## Offline startup and storage
+
+Offline startup requires cached images for the selected platform and the original writable storage. The app recreates its temporary runtime directory. Keep the hidden .vos-volume-id file with the data. If the log shows VOS storage not ready, restore the original mount and marker before enabling the app again. Online features still require connectivity. APIs, ports and authentication are unchanged.

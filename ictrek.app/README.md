@@ -59,3 +59,9 @@ The Slack, QQ and WhatsApp channel icons use the paths in dsh-im revision
 `9642128415adbc15475e4c03fe6a77c2ae4b08c9`. QQ and WhatsApp marks use Simple
 Icons path data under CC0 1.0. Product marks identify their respective services.
 The dsh-im notice ships in `runtime/LICENSE-dsh-im`.
+
+## VOS offline startup / 离线启动
+
+离线启动需要本机已缓存所选平台的镜像，且原存储已挂载并可写。应用会自动重建临时运行目录。请保留数据中的隐藏文件 .vos-volume-id。若日志出现 VOS storage not ready，请恢复原存储和标记后重新启用应用。离线时依赖外网的功能仍需联网。API、端口和认证方式保持不变。
+
+Offline startup requires cached images for the selected platform and the original writable storage. The app recreates its temporary runtime directory. Keep the hidden .vos-volume-id file with the data. If the log shows VOS storage not ready, restore the original mount and marker before enabling the app again. Online features still require connectivity. APIs, ports and authentication are unchanged.
