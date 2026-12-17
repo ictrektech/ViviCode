@@ -54,7 +54,7 @@ export async function startVosAsrBridge({ hosts, request }) {
           const models = await readModels(host);
           return models.map((model) => ({
             id: host.id + ':' + model.id,
-            name: host.name + ' · ' + model.name,
+            name: [host.name, host.username].filter(Boolean).join(' · ') + ' · ' + model.name,
           }));
         }));
         if (results.length && results.every((result) => result.status === 'rejected')) {

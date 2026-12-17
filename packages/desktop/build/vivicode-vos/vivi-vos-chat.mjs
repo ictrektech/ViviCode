@@ -85,7 +85,7 @@ export function createDesktopChatRoute(request) {
   return async (req, res, hosts, reply) => {
     if (req.method === 'GET' && req.url === '/v1/chat/providers') {
       const data = await Promise.all(hosts.map(async (host) => ({
-        id: host.id, name: host.name, models: await catalog(host).catch(() => null),
+        id: host.id, name: [host.name, host.username].filter(Boolean).join(' · '), models: await catalog(host).catch(() => null),
       })));
       return reply(200, { data });
     }

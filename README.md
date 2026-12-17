@@ -274,7 +274,9 @@ ViviCode opens the local workspace without a Z.AI account, API key or VOS host. 
 指纹变化时会阻止连接。核实新证书后，编辑主机、更新指纹并重新输入密码。
 本机机器人无需添加 VOS 主机。输入 @ 可在当前对话中选择本机技能，连接主机后还可以按主机名和账号查找应用。
 
-Manage local bots without a VOS host. Type @ in the current chat to select local skills or search for apps by connected host and account.
+聊天模型和语音识别列表同时显示主机名和 VOS 用户名。
+
+Chat and speech recognition models show both the host and VOS username. Manage local bots without a VOS host. Type @ in the current chat to select local skills or search for apps by connected host and account.
 
 ### ViviCode 更新 / Desktop updates
 

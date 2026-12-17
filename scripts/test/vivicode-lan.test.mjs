@@ -22,7 +22,7 @@ test("LAN VOS connections validate origin and disallow forwarding credentials to
 });
 
 test("the selected LAN model owns the transcription request", async (t) => {
-  const configured = [{ id: "host-a", name: "Host A", password: "os-encrypted" }, { id: "host-b", name: "Host B", password: "os-encrypted" }];
+  const configured = [{ id: "host-a", name: "Office", username: "alice", password: "os-encrypted" }, { id: "host-b", name: "Office", username: "bob", password: "os-encrypted" }];
   const sent = [];
   const relay = await startVosAsrBridge({
     hosts: async () => configured,
@@ -41,10 +41,14 @@ test("the selected LAN model owns the transcription request", async (t) => {
   const reply = await (await fetch(models, { headers })).json();
   assert.deepEqual(reply.data.map((model) => model.id), ["host-a:a:transcribe", "host-b:a:transcribe"]);
   const audio = new FormData();
+  assert.match(reply.data[1].name, /^Office · bob · /);
   audio.set("model", "host-b:a:transcribe");
   audio.set("file", new Blob(["synthetic audio"], { type: "audio/wav" }), "clip.wav");
   const transcription = await fetch(relay.origin + "/v1/audio/transcriptions", { method: "POST", headers, body: audio });
   assert.deepEqual(await transcription.json(), { text: "LAN transcription" });
+  configured.pop();
+  const removed = await fetch(relay.origin + "/v1/audio/transcriptions", { method: "POST", headers, body: audio });
+  assert.equal(removed.status, 404);
   assert.deepEqual(sent, ["host-b"]);
 });
 
@@ -72,11 +76,12 @@ test("Computer Use stays disabled outside the authorized desktop driver and afte
 });
 
 test("the LAN chat catalog keeps model requests on the selected host", async (t) => {
-  const hostA = { id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", name: "Host A", password: "fixture" };
-  const hostB = { id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", name: "Host B", password: "fixture" };
+  const hostA = { id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", name: "Office", username: "alice", password: "fixture" };
+  const hostB = { id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", name: "Office", username: "bob", password: "fixture" };
   const forwarded = [];
+  const configured = [hostA, hostB];
   const relay = await startVosAsrBridge({
-    hosts: async () => [hostA, hostB],
+    hosts: async () => configured,
     request: async (host, path, options) => {
       if (path.endsWith("/api/v1/models")) {
         return Response.json({ models: [
@@ -85,7 +90,8 @@ test("the LAN chat catalog keeps model requests on the selected host", async (t)
           { id: "asr", kind: "asr" },
         ] });
       }
-      assert.equal(path, "/api/com.ictrek.v-scheduler/v1/messages");
+      assert.equal(path, "/api/com.ictrek.v-scheduler/v1/" +
+        (JSON.parse(options.body).model === "auto" ? "chat/completions" : "messages"));
       forwarded.push({ host: host.id, model: JSON.parse(options.body).model });
       return new Response("data: complete\n\n", { headers: { "content-type": "text/event-stream" } });
     },
@@ -93,6 +99,7 @@ test("the LAN chat catalog keeps model requests on the selected host", async (t)
   t.after(relay.close);
   const headers = { authorization: "Bearer " + relay.key };
   const { data } = await (await fetch(relay.origin + "/v1/chat/providers", { headers })).json();
+  assert.deepEqual(data.map((host) => host.name), ["Office · alice", "Office · bob"]);
   assert.deepEqual(data.map((host) => host.models.map((model) => model.id)), [
     ["auto", hostA.id], ["auto", hostB.id],
   ]);
@@ -107,7 +114,13 @@ test("the LAN chat catalog keeps model requests on the selected host", async (t)
   const response = await prompt(hostB.id);
   assert.equal(response.headers.get("content-type"), "text/event-stream");
   assert.equal(await response.text(), "data: complete\n\n");
-  assert.deepEqual(forwarded, [{ host: hostB.id, model: hostB.id }]);
+  const auto = () => fetch(url.replace("messages?beta=true", "chat/completions"), {
+    method: "POST", headers, body: JSON.stringify({ model: "auto" }),
+  });
+  assert.equal(await (await auto()).text(), "data: complete\n\n");
+  configured.pop();
+  assert.equal((await auto()).status, 404);
+  assert.deepEqual(forwarded, [{ host: hostB.id, model: hostB.id }, { host: hostB.id, model: "auto" }]);
 });
 
 test("auto stays selectable with a mixed OCR and chat catalog", async () => {
