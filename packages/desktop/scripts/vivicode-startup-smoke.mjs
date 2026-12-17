@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { chromium, _electron as electron } from "playwright-core";
@@ -17,11 +17,12 @@ try {
   let page;
   if (process.platform === "win32") {
     // The Windows package disables Node inspector arguments. Drive the renderer only.
+    await mkdir(join(env.ZCODE_DESKTOP_USER_DATA_DIR, "session"), {recursive:true});
+    const windows = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+      /^(?:systemroot|systemdrive|windir|comspec|username|userdomain|userprofile|appdata|localappdata|programdata|programfiles.*|commonprogramfiles.*|public|allusersprofile|homedrive|homepath|pathext|processor_architecture|number_of_processors|psmodulepath|os)$/i.test(key)));
     child = spawn(process.argv[2], ["--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0"], {
       env: {
-        ...env, SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec,
-        USERPROFILE: home, APPDATA: join(home, "AppData", "Roaming"),
-        LOCALAPPDATA: join(home, "AppData", "Local"), TEMP: home, TMP: home,
+        ...windows, ...env, TEMP: home, TMP: home, ELECTRON_ENABLE_LOGGING: "1",
       },
       stdio: ["ignore", "ignore", "pipe"],
     });
@@ -30,7 +31,7 @@ try {
       timer.unref();
       // GUI executables may not inherit a console on the Windows runner.
       const poll = setInterval(async () => {
-        const file = join(env.ZCODE_DESKTOP_USER_DATA_DIR, "DevToolsActivePort");
+        const file = join(env.ZCODE_DESKTOP_USER_DATA_DIR, "session", "DevToolsActivePort");
         const lines = await readFile(file, "utf8").catch(() => "");
         const [port, path] = lines.trim().split(/\r?\n/);
         if (/^\d+$/.test(port) && /^\/devtools\/browser\/[a-f0-9-]+$/.test(path)) {
@@ -53,9 +54,19 @@ try {
         }
       });
     });
-    app = await chromium.connectOverCDP(endpoint);
-    const context = app.contexts()[0];
-    page = context.pages()[0] ?? await context.waitForEvent("page", { timeout: 60000 });
+    // Wait for the packaged renderer, not a transient Chromium startup context.
+    const origin = "http://" + new URL(endpoint).host;
+    const until = Date.now() + 100000;
+    let targets = [];
+    while (child.exitCode === null && Date.now() < until) {
+      targets = await fetch(origin + "/json/list").then(r => r.json()).catch(() => []);
+      if (targets.some(t => t.type === "page" && t.url.startsWith("file:"))) break;
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    console.log("Windows targets", targets.map(t => [t.type, t.url.split(":")[0]]), "exit", child.exitCode);
+    app = await chromium.connectOverCDP(endpoint, { timeout: 15000 });
+    page = app.contexts().flatMap(c => c.pages()).find(p => p.url().startsWith("file:"));
+    if (!page) throw new Error("No packaged Windows workspace renderer");
   } else {
     app = await electron.launch({ executablePath: process.argv[2], env, timeout: 60000 });
     page = await app.firstWindow({ timeout: 60000 });
@@ -81,6 +92,18 @@ try {
   if (await login.isVisible()) throw new Error("Custom provider setup required an official account");
   console.log("Preset and custom provider setup available without a VOS host");
   console.log("Empty profile entered workspace and opened model settings without Z.AI login");
+} catch (error) {
+  if (child) {
+    const paths = await readdir(home, { recursive:true }).catch(() => []);
+    for (const path of paths.filter(file => file.endsWith(".log")).slice(-12)) {
+      const data = await readFile(join(home, path), "utf8").catch(() => "");
+      const issues = data.match(/(?:Error|ERR_[A-Z_]+|Error: Cannot find module '[^']{1,90}'|ENOENT|EPERM|EACCES)[^\r\n]{0,140}/g);
+      for (const issue of (issues ?? []).slice(-4)) {
+        if (!/key|password|secret|token|authorization|cookie/i.test(issue)) console.log(issue);
+      }
+    }
+  }
+  throw error;
 } finally {
   await app?.close();
   if (child?.pid && child.exitCode === null) {
