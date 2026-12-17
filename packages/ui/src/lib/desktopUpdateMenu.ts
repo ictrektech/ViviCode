@@ -8,7 +8,11 @@ import {
 export function shouldShowDesktopUpdateEntry(
   flavor: ZCodeProductFlavor = ZCODE_PRODUCT_FLAVOR,
 ): boolean {
-  return flavor === "production";
+  return flavor === "production" || flavor === "vivicode";
+}
+
+export function isDesktopUpdateDisabled(state: UpdateStatePayload | null) {
+  return ZCODE_PRODUCT_FLAVOR !== "vivicode" && state?.enabled === false;
 }
 
 export function getUpdateMenuLabelId(state: UpdateStatePayload | null) {

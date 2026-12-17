@@ -79,6 +79,9 @@ def prepare(run_id, version, arch, output):
     if read("plutil", "-extract", "CFBundleShortVersionString", "raw", info) != version:
         raise SystemExit("Unexpected application version")
     run("lipo", "-verify_arch", "x86_64" if arch == "x64" else arch, app / "Contents/MacOS/ViviCode")
+    updater = Path("vivicode-vos/vivi-vos-update.mjs")
+    if (app / "Contents/Resources" / updater).read_bytes() != (ROOT / "packages/desktop/build" / updater).read_bytes():
+        raise SystemExit("Packaged updater does not match the release source")
     for link in app.rglob("*"):
         if link.is_symlink() and not link.resolve().is_relative_to(app.resolve()):
             raise SystemExit("External symlink in application")
@@ -112,7 +115,20 @@ def notarize(app, prefix, credentials, keychain, key):
     return [image, archive]
 
 
-def sign(inputs, output, header, proof):
+def sign_update(files, version, pem, output):
+    hashes = {}
+    for file in files:
+        with file.open("rb") as source:
+            hashes[file.name] = hashlib.file_digest(source, "sha256").hexdigest()
+    payload = json.dumps({"version": version, "hashes": hashes}, sort_keys=True)
+    signature = run(OPENSSL, "dgst", "-sha256", "-sign", pem,
+                    input=payload.encode(), stdout=subprocess.PIPE).stdout
+    update = output / "ViviCode-update.json"
+    update.write_text(json.dumps({"payload": payload, "signature": base64.b64encode(signature).decode()}))
+    return update
+
+
+def sign(inputs, output, header, proof, windows, version):
     config = Path.home() / ".apple.json"
     if config.stat().st_mode & 0o077:
         raise SystemExit("Restrict ~/.apple.json to its owner")
@@ -149,6 +165,7 @@ def sign(inputs, output, header, proof):
                 "-clcerts", "-nodes", "-out", pem, input=(cert["password"] + "\n").encode())
             run(OPENSSL, "cms", "-sign", "-binary", "-nodetach", "-md", "sha256",
                 "-signer", pem, "-in", manifest, "-outform", "DER", "-out", proof)
+            results.append(sign_update([*results, windows], version, pem, output))
         finally:
             run("security", "delete-keychain", chain)
             run("security", "list-keychains", "-d", "user", "-s", *previous)
@@ -208,7 +225,11 @@ def main():
         work = Path(temp)
         inputs = [prepare(run_id, version, arch, work) for arch in ("arm64", "x64")]
         proof = work / f"mac-{run_id}-{attempt}.cms"
-        assets = sign(inputs, work, f"{REPO} {sha} {run_id} {attempt} {version}", proof)
+        github("run", "download", run_id, "--name", "desktop-win-x64", "--dir", work / "windows")
+        windows = work / "windows" / f"ViviCode-{version}-win-x64.exe"
+        if not windows.is_file():
+            raise SystemExit("Missing Windows installer")
+        assets = sign(inputs, work, f"{REPO} {sha} {run_id} {attempt} {version}", proof, windows, version)
         if not args.candidate:
             tag = "v" + version
             if github("release", "view", tag, "--json", "isDraft", "--jq", ".isDraft") != "true":

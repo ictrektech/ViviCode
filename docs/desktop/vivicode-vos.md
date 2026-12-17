@@ -50,3 +50,9 @@ request. ASR remains a separate microphone selection.
 The desktop manager retries a read once after a network change, connection reset or timeout. It does not automatically repeat login submissions, app operations or certificate failures. Refresh after connectivity returns.
 
 For `auto`, ViviCode maps the agent’s `X-Session-ID` to an opaque, host-specific `X-VScheduler-Session-ID` on the first request and all subsequent tool replies. V-Scheduler can then route a tool result back to the model that requested it. Separate hosts and conversations use different identifiers.
+
+### ViviCode 更新 / Desktop updates
+
+在桌面应用菜单或帮助菜单选择「检查更新」。ViviCode 从 GitHub 正式版读取签名清单，直连失败时经 ghfast.top、gh-proxy.com 依次重试。下载并校验后可打开安装包或查看文件。已有旧版没有此入口时，请先从 [GitHub Releases](https://github.com/ictrektech/ZCode/releases/latest) 安装新版。VOS 应用仍通过应用商店更新。
+
+Choose **Check for updates** in the app or Help menu. ViviCode checks signed GitHub releases, retries via ghfast.top then gh-proxy.com if needed, then offers to open or reveal the verified download. For older builds without this entry, install from GitHub Releases first. VOS updates stay in the App Store. See [ViviCode releases](https://github.com/ictrektech/ZCode/releases/latest).

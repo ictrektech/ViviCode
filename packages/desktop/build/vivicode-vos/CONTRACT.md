@@ -11,3 +11,6 @@ private certificate, Main displays the origin and observed SHA-256 digest in a
 native dialog. Cancel is the default and saves nothing. A saved or manually
 supplied pin must match before login. Changing a saved pin requires explicit
 verification and a newly entered password. Remote content cannot approve trust.
+
+## Desktop updates
+Check for Updates reads the latest public ictrektech/ZCode release's ViviCode-update.json without credentials. Verify the signed payload against the pinned release public key before comparing numeric VOS revisions or selecting an installer. Retry network failures via ghfast.top then gh-proxy.com, validate SHA-256 before revealing the download, and never launch an installer automatically. Preview and upstream update channels remain separate.

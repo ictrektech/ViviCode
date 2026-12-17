@@ -740,6 +740,9 @@ export async function executeDesktopCommand(options: {
       // 按产品身份而不是后端环境放行：生产后端的 Preview 同样没有更新器。
       if (ZCODE_PRODUCT_FLAVOR === "production") {
         checkForUpdateMenuClick(targetWindow);
+      } else if (ZCODE_PRODUCT_FLAVOR === "vivicode") {
+        const { checkViviCodeUpdates } = await import("./desktopRuntimeEnv.js");
+        await checkViviCodeUpdates(options.currentApplicationLocale);
       } else {
         options.logger.info("[auto-update] Preview 已禁用手动更新检查");
       }

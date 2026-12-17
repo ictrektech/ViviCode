@@ -27,3 +27,17 @@ for arch in arm64 x64; do
 done
 test "$(wc -l < checksums)" -eq 4
 sha256sum --strict --check checksums
+gh release download "$tag" --pattern ViviCode-update.json
+node --input-type=module - "$version" <<'JS'
+import { installer } from '../packages/desktop/build/vivicode-vos/vivi-vos-update.mjs';
+import { createHash } from 'node:crypto';
+import { readFileSync, createReadStream } from 'node:fs';
+const manifest = JSON.parse(readFileSync('ViviCode-update.json'));
+for (const [os, arch] of [['darwin','arm64'], ['darwin','x64'], ['win32','x64']]) {
+  const { name, version, digest } = installer(manifest, os, arch);
+  if (version !== process.argv[2]) throw new Error('Unexpected release');
+  const hash = createHash('sha256');
+  for await (const chunk of createReadStream(name)) hash.update(chunk);
+  if (hash.digest('hex') !== digest) throw new Error('Unexpected installer digest');
+}
+JS

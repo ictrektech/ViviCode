@@ -99,6 +99,11 @@ export async function initializeViviCodeLanHost(resourcesPath: string) {
   viviCodeAsrEnv = { ZCODE_VIVICODE_ASR_ORIGIN: origin, ZCODE_VIVICODE_ASR_KEY: key };
 }
 
+export async function checkViviCodeUpdates(locale: string) {
+  if (!viviCodeLanHost) throw new Error("ViviCode runtime unavailable");
+  await viviCodeLanHost.checkUpdates(locale);
+}
+
 export function showViviCodeVosHosts() {
   viviCodeLanHost?.showVosHosts();
 }

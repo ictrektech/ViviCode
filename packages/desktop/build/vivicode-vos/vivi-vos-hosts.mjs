@@ -1,8 +1,9 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, safeStorage, session } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, net, shell, ipcMain, safeStorage, session } from 'electron';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { download, latest, newer } from './vivi-vos-update.mjs';
 import { startVosAsrBridge } from './vivi-vos-asr.mjs';
 import { vosAppId, vosAppStatus, vosInstallOptions, vosLifecycleRequest, vosStoreSearch, vosTaskResult } from './vivi-vos-apps.mjs';
 import { certFingerprint, vosOAuthRequest, vosOrigin, vosRequest, workspaceApp, workspacePath } from './vivi-vos-client.mjs';
@@ -360,4 +361,58 @@ export async function configureVosAsr() {
 
 export function isVosWindow(window) {
   return window === manager || [...instances.values()].includes(window);
+}
+
+let updateTask;
+export function checkUpdates(locale) {
+  updateTask ??= runUpdate(locale).finally(() => { updateTask = undefined; });
+  return updateTask;
+}
+
+async function runUpdate(locale) {
+  const zh = locale.startsWith('zh');
+  const title = zh ? '检查 ViviCode 更新' : 'Check for ViviCode updates';
+  const request = net.fetch.bind(net);
+  const current = app.getVersion();
+  const parent = BrowserWindow.getFocusedWindow();
+  const progress = value => {
+    if (parent && !parent.isDestroyed()) parent.setProgressBar(value);
+  };
+  let folder;
+  try {
+    progress(2);
+    const release = await latest(request, process.platform, process.arch);
+    progress(-1);
+    if (!newer(release.version, current)) {
+      await dialog.showMessageBox({ title, message: zh ? '已是最新版本' : 'ViviCode is up to date', detail: current });
+      return;
+    }
+    const { response } = await dialog.showMessageBox({
+      title, message: 'ViviCode ' + current + ' → ' + release.version,
+      detail: zh ? '从 GitHub 下载安装包。直连失败时将通过 ghfast.top、gh-proxy.com 依次重试。' :
+        'Download from GitHub. If unreachable, retry via ghfast.top then gh-proxy.com.',
+      buttons: zh ? ['下载', '取消'] : ['Download', 'Cancel'], cancelId: 1,
+    });
+    if (response !== 0) return;
+    folder = await fs.mkdtemp(path.join(app.getPath('downloads'), 'ViviCode-'));
+    const file = path.join(folder, release.name);
+    progress(2);
+    await download(request, release, file);
+    progress(-1);
+    folder = undefined;
+    const result = await dialog.showMessageBox({
+      title, message: zh ? '安装包已验证' : 'Installer verified', detail: file,
+      buttons: zh ? ['打开安装包', '在文件夹中显示'] : ['Open installer', 'Show in folder'], cancelId: 1,
+    });
+    if (result.response !== 0 || await shell.openPath(file)) shell.showItemInFolder(file);
+  } catch {
+    if (folder) await fs.rm(folder, { recursive: true, force: true }).catch(() => {});
+    await dialog.showMessageBox({
+      type: 'error', title, message: zh ? '无法检查或下载更新' : 'Could not check or download updates',
+      detail: zh ? '请检查网络及下载目录权限后重试。未通过签名或完整性验证的文件不会安装。' :
+        'Check connectivity and Downloads permissions, then retry. Unverified files will not be installed.',
+    });
+  } finally {
+    progress(-1);
+  }
 }

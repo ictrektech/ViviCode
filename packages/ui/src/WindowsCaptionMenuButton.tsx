@@ -26,6 +26,7 @@ import {
   shouldShowDesktopUpdateEntry,
   getUpdateMenuLabelId,
   getUpdateMenuLabelValues,
+  isDesktopUpdateDisabled,
 } from "@/lib/desktopUpdateMenu.js";
 export { shouldShowDesktopUpdateEntry } from "@/lib/desktopUpdateMenu.js";
 
@@ -247,7 +248,7 @@ export function WindowsCaptionMenuButton({
         </DropdownMenuItem>
         {showDesktopUpdateEntry ? (
           <DropdownMenuItem
-            disabled={updateState?.enabled === false}
+            disabled={isDesktopUpdateDisabled(updateState)}
             onSelect={() => handleExecuteDesktopCommand(DesktopCommandIds.CheckForUpdates)}
           >
             {intl.formatMessage(

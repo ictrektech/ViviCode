@@ -4,6 +4,7 @@ import { usePlatform } from "@/hooks/usePlatform.js";
 import {
   getUpdateMenuLabelId,
   getUpdateMenuLabelValues,
+  isDesktopUpdateDisabled,
   shouldShowDesktopUpdateEntry,
 } from "@/lib/desktopUpdateMenu.js";
 import { logger } from "@/logger.js";
@@ -36,7 +37,7 @@ export function useDesktopUpdateMenu(isDesktop: boolean) {
 
   return {
     visible,
-    disabled: state?.enabled === false,
+    disabled: isDesktopUpdateDisabled(state),
     labelId: getUpdateMenuLabelId(state),
     labelValues: getUpdateMenuLabelValues(state),
     checkForUpdates: () => {

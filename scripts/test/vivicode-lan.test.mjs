@@ -182,3 +182,55 @@ test("auto tool replies retain the agent session only on the same host", async (
   assert.equal(seen[0], seen[1]);
   assert.equal(new Set(seen).size, 3);
 });
+
+test("ViviCode checks signed GitHub versions and retries failed downloads without credentials", async (t) => {
+  const { createHash, generateKeyPairSync, sign } = await import("node:crypto");
+  const { mkdtemp, readFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { latest, download, newer, installer } = await import(
+    "../../packages/desktop/build/vivicode-vos/vivi-vos-update.mjs"
+  );
+  assert.ok(newer("4.2.0-vos.10", "4.2.0-vos.09"));
+  assert.ok(newer("4.3.0-vos.01", "4.2.0-vos.99"));
+  assert.ok(!newer("4.2.0-vos.09", "4.2.0-vos.10"));
+  assert.ok(!newer("4.2.0-vos.10", "4.2.0-vos.10"));
+  assert.throws(() => newer("4.2.0-vos.00", "4.2.0-vos.10"));
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const hashes = {};
+  for (const suffix of ["win-x64.exe", "mac-arm64.dmg", "mac-x64.dmg"]) {
+    hashes["ViviCode-4.2.0-vos.24-" + suffix] = createHash("sha256").update("verified").digest("hex");
+  }
+  const payload = JSON.stringify({ version: "4.2.0-vos.24", hashes });
+  const manifest = { payload, signature: sign("sha256", Buffer.from(payload), privateKey).toString("base64") };
+  assert.throws(() => installer(manifest, "win32", "x64"));
+  assert.throws(() => installer({ ...manifest, payload: payload + " " }, "darwin", "x64", publicKey));
+  for (const arch of ["arm64", "x64"]) {
+    assert.ok(installer(manifest, "darwin", arch, publicKey).name.endsWith(arch + ".dmg"));
+  }
+  const calls = [];
+  const request = async (url, opts) => {
+    calls.push(url);
+    assert.equal(opts.credentials, "omit");
+    if (url.startsWith("https://github.com/")) throw new Error("network offline");
+    return url.endsWith(".json") ? Response.json(manifest) : new Response("verified");
+  };
+  const release = await latest(request, "win32", "x64", publicKey);
+  assert.equal(release.name, "ViviCode-4.2.0-vos.24-win-x64.exe");
+  const dir = await mkdtemp(join(tmpdir(), "update-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, release.name);
+  await download(request, release, file);
+  assert.equal(await readFile(file, "utf8"), "verified");
+  assert.equal(calls.length, 4);
+  for (const index of [0, 2]) {
+    assert.ok(calls[index].startsWith("https://github.com/ictrektech/ZCode/releases/"));
+    assert.equal(calls[index + 1], "https://ghfast.top/" + calls[index]);
+  }
+  const backup = await latest(async (url) => url.startsWith("https://gh-proxy.com/https://github.com/")
+    ? Response.json(manifest) : new Response("unavailable", { status: 503 }), "win32", "x64", publicKey);
+  assert.deepEqual(backup, release);
+  await assert.rejects(latest(async () => new Response("<html>"), "win32", "x64", publicKey));
+  await assert.rejects(download(async () => new Response("corrupt"), release, file + ".bad"));
+  await assert.rejects(readFile(file + ".bad"), { code: "ENOENT" });
+});
