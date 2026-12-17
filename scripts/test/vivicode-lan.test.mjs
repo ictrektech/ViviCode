@@ -257,11 +257,13 @@ test("local skills need no VOS login and app mentions stay bound to the selected
   t.after(() => rm(root, { recursive: true, force: true }));
   let hosts = [];
   let approved = false;
+  let repair = false;
   const bridge = await startAgentSkills({
     root,
     reimbursement: resolve("ictrek.app/runtime/skills/reimbursement"),
     hosts: async () => hosts,
     approve: async () => approved,
+    approveRepair: async () => repair,
     call: async (host, route, options) => route.startsWith("/v1000/app/list")
       ? { data: [{ app_id: "com.ictrek.hybrag" }] }
       : { user: host.username, route, json: options?.json },
@@ -279,7 +281,7 @@ test("local skills need no VOS login and app mentions stay bound to the selected
   assert.match(skill, /alice/);
   assert.doesNotMatch(skill, /bob|encrypted/);
   const url = skill.match(/http:\/\/127\.0\.0\.1:\d+\/vivi-hybrag-[a-f0-9]+/)[0];
-  const authorization = (await read("access.curl")).match(/Bearer [a-f0-9]+/)[0];
+  const authorization = (await readFile(join(root, name + ".curl"), "utf8")).match(/Bearer [a-f0-9]+/)[0];
   const headers = { authorization };
   assert.equal((await fetch(url)).status, 403);
   assert.equal((await fetch(url, { headers })).status, 403);
@@ -293,6 +295,12 @@ test("local skills need no VOS login and app mentions stay bound to the selected
     user: "alice", route: "/app/com.ictrek.hybrag/api/v1/knowledge-search",
     json: { query: "VOS", knowledge_base_ids: ["kb"], match_count: 6 },
   });
+  const hostSkill = appSkillName(hosts[0], null);
+  const guide = await readFile(join(bridge.dir, hostSkill, "SKILL.md"), "utf8");
+  assert.match(guide, /VOS诊断与修复/);
+  assert.equal((await fetch(url + "/restart", { method: "POST", headers })).status, 403);
+  repair = true;
+  assert.equal((await fetch(url + "/restart", { method: "POST", headers })).status, 200);
   hosts = hosts.slice(1);
   assert.equal((await fetch(url, { headers })).status, 410);
   await bridge.refresh();

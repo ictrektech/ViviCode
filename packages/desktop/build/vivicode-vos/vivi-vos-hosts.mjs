@@ -17,6 +17,21 @@ const file = () => path.join(app.getPath('userData'), 'vivi-vos-hosts.json');
 const instances = new Map();
 const contexts = new Map();
 let manager;
+async function approveSkill(host, id, operation) {
+  const zh = app.getLocale().startsWith('zh');
+  const { response } = await dialog.showMessageBox({
+    type: operation ? 'warning' : 'question',
+    message: operation ? {
+      restart: zh ? '重启此应用？正在运行的任务可能中断。' : 'Restart this app? Running tasks may stop.',
+      reconcile: zh ? '修复此应用的共享目录映射？' : 'Repair the exposed paths of this app?',
+      'restart-p2p': zh ? '重启此 P2P 会话？连接将暂时中断。' : 'Restart this P2P session? Connectivity will be interrupted.',
+    }[operation] : zh ? '允许本机会话访问此应用的数据？' : 'Allow this local session to access app data?',
+    detail: [host.name,host.origin,host.username,id].join(' · '),
+    buttons: zh ? ['取消','允许一次'] : ['Cancel','Allow once'], defaultId:0,cancelId:0,
+  });
+  return response === 1;
+}
+
 let agentSkills;
 function refreshSkills() {
   void agentSkills?.refresh().catch(() => console.warn('Could not refresh local VOS skills'));
@@ -30,16 +45,8 @@ async function setupSkills() {
     async call(host, route, options) {
       return client(host, route, { ...options, token: await platformToken(host) });
     },
-    async approve(host, id) {
-      const zh = app.getLocale().startsWith('zh');
-      const choice = await dialog.showMessageBox({
-        message: zh ? '允许当前对话读取应用数据？' : 'Allow this chat to read app data?',
-        detail: [host.name, host.origin, host.username, id].join(' · '),
-        buttons: zh ? ['取消', '允许一次'] : ['Cancel', 'Allow once'],
-        defaultId: 0, cancelId: 0,
-      });
-      return choice.response === 1;
-    },
+    approve: approveSkill,
+    approveRepair: approveSkill,
   });
   app.once('will-quit', () => agentSkills.close());
   refreshSkills();

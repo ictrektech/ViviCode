@@ -25,5 +25,4 @@ distributions keep their existing startup policy.
 Local Bots and local @ skills require no host. Saved hosts contribute app-specific
 skills to the local agent catalog. A skill references only the selected saved
 host and account. Removing a host revokes access even in an existing chat.
-Only app status and explicitly mapped reads are exposed. Resource reads require
-confirmation. The CLI never receives a VOS account password or platform token.
+Host diagnostics and mapped reads require confirmation. Restarting an app or P2P session and reconciling exposed paths require a separate native confirmation with the host, account and target. The CLI never receives a VOS account password or platform token.
