@@ -632,7 +632,12 @@ export function buildHostProcessEnv(hostProcessLocalEnv: Record<string, string>)
     // 后续只在启动 Agent 时短暂注入，不会进入 Bash/MCP/tool env。
     ...agentTelemetryEnv,
     ...viviCodeAsrEnv,
-    ...(isViviCodeRuntime ? { ZCODE_VIVICODE_OPEN_CUA: "1" } : {}),
+    ...(isViviCodeRuntime
+      ? {
+          ZCODE_VIVICODE_OPEN_CUA: "1",
+          ZCODE_VIVICODE_SKILLS_DIR: join(getElectronAppPath("userData"), "agent", "skills"),
+        }
+      : {}),
     // ZCode 运行时不再使用 NODE_ENV；它会被用户 shell、包管理器和测试框架复用。
     // 这里显式下发 ZCODE_RUNTIME_ENV，并在继承环境里清掉 NODE_ENV，避免 host/agent/Bash 被污染。
     [ZCODE_RUNTIME_ENV_KEY]: resolveHostProcessNodeEnv(),

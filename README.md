@@ -272,7 +272,9 @@ ViviCode opens the local workspace without a Z.AI account, API key or VOS host. 
 在 ViviCode 的「设置 → 通用」中打开「VOS 主机与运维」或「机器人管理」。
 首次连接使用自签名证书的主机时，先向管理员核对弹窗里的 SHA-256 指纹，再点「信任并连接」。
 指纹变化时会阻止连接。核实新证书后，编辑主机、更新指纹并重新输入密码。
-要管理远端机器人，先打开对应主机的工作区，再从账户菜单进入「机器人管理」。
+本机机器人无需添加 VOS 主机。输入 @ 可在当前对话中选择本机技能，连接主机后还可以按主机名和账号查找应用。
+
+Manage local bots without a VOS host. Type @ in the current chat to select local skills or search for apps by connected host and account.
 
 ### ViviCode 更新 / Desktop updates
 

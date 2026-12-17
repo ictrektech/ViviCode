@@ -8,6 +8,15 @@ try {
   app = await electron.launch({
     executablePath: process.argv[2],
     env: {
+      ...(process.platform === "win32" ? {
+        SystemRoot: process.env.SystemRoot,
+        ComSpec: process.env.ComSpec,
+        USERPROFILE: home,
+        APPDATA: join(home, "AppData", "Roaming"),
+        LOCALAPPDATA: join(home, "AppData", "Local"),
+        TEMP: home,
+        TMP: home,
+      } : {}),
       PATH: process.env.PATH,
       TMPDIR: process.env.RUNNER_TEMP,
       HOME: home,
@@ -34,5 +43,5 @@ try {
   console.log("Empty profile entered workspace and opened model settings without Z.AI login");
 } finally {
   await app?.close();
-  await rm(home, { recursive: true, force: true });
+  await rm(home, { recursive: true, force: true, maxRetries: 5 });
 }

@@ -12,17 +12,17 @@ The desktop release uses a separate build identity and cannot receive the upstre
 
 ## VOS connection behavior
 
-A saved host is scoped to its VOS origin and account. The desktop Main process owns the connection and OS-encrypted credentials. A VOS workspace can receive only its own short-lived, app-scoped OAuth token. Selecting a different saved host creates a distinct browser partition. Closing the manager does not delete the saved hosts or change remote data.
+A saved host is scoped to its VOS origin and account. The desktop Main process owns the connection and OS-encrypted credentials. Selecting a different saved host creates a distinct browser partition. Closing the manager does not delete the saved hosts or change remote data.
 
-A remote workspace uses the ZCode installed on that VOS host. Its existing model, voice, knowledge base, plugins, IM, and diagnostics use that host and VOS account. The local and remote workspaces keep separate session ownership.
+Open the local workspace without signing in. In the composer type @ and select a local skill, or search by saved host, account and app. An app skill can check installation status. Selected services also support resource lists and HybRAG supports search. Confirm the displayed origin and account before allowing an app read. After changing the installed apps, refresh the host and start a new chat if the current session has cached its catalog.
 
 ```text
 Host setup → desktop Main verifies HTTPS and account → saved host
-Saved host → account browser partition → app-scoped OAuth → VOS ZCode runtime
+Local chat → selected app skill → desktop Main → saved VOS account
 Release tag → desktop and VOS builds → draft with complete assets → stable VOS store → public release
 ```
 
-Acceptance checks include matching installer and package version, original desktop update isolation, side-by-side app identity, and reopening a host without another password prompt. Test host discovery and workspace sign-in with two accounts to verify their sessions are isolated. Test a catalog ASR model with audio through the shared composer and verify the transcript returns to the original draft.
+Acceptance checks include matching installer and package version, original desktop update isolation, side-by-side app identity, and reopening a host without another password prompt. Test host discovery and access with two accounts to verify their sessions are isolated. Test a catalog ASR model with audio through the shared composer and verify the transcript returns to the original draft.
 
 ## Day-to-day controls
 
@@ -32,7 +32,7 @@ install it from the generated local test marketplace through plugin settings.
 
 Open **Help → VOS Hosts** and enter a LAN IP address or HTTPS origin. A bare IP uses port 1180. You can also open **Settings → General → VOS hosts and operations**. Enter the VOS username and password. If the certificate is privately issued, check the displayed SHA-256 fingerprint with the administrator before choosing **Trust and connect**. Cancel sends no credentials and saves no changes. The desktop remembers the fingerprint for this host and account. If the certificate changes, verify its replacement independently, edit the saved fingerprint and enter the password again. Choose **Open workspace** for the host’s ZCode session. The main application keeps its existing local and third-party model configuration.
 
-Use **Settings → General → Manage bots** for local robots. To manage a VOS account’s robots, open that host’s workspace and choose **Manage bots** from the account menu. When V-Scheduler advertises the virtual chat model `auto`, it remains available even if the same route advertises OCR. V-Scheduler chooses the backend.
+Use **Settings → General → Manage bots** for local robots. No host is required. Local bots use this computer’s tasks and configured providers. When V-Scheduler advertises the virtual chat model `auto`, it remains available even if the same route advertises OCR. V-Scheduler chooses the backend.
 
 The microphone’s model picker lists authorized V-Scheduler ASR models with their host name. Select one to use the host’s LAN inference API from your local composer. Choose **Automatic** to use the existing desktop voice service. The audio goes only to the chosen host. A deleted host or unavailable model returns an error.
 
@@ -56,3 +56,7 @@ For `auto`, ViviCode maps the agent’s `X-Session-ID` to an opaque, host-specif
 在桌面应用菜单或帮助菜单选择「检查更新」。ViviCode 从 GitHub 正式版读取签名清单，直连失败时经 ghfast.top、gh-proxy.com 依次重试。下载并校验后可打开安装包或查看文件。已有旧版没有此入口时，请先从 [GitHub Releases](https://github.com/ictrektech/ZCode/releases/latest) 安装新版。VOS 应用仍通过应用商店更新。
 
 Choose **Check for updates** in the app or Help menu. ViviCode checks signed GitHub releases, retries via ghfast.top then gh-proxy.com if needed, then offers to open or reveal the verified download. For older builds without this entry, install from GitHub Releases first. VOS updates stay in the App Store. See [ViviCode releases](https://github.com/ictrektech/ZCode/releases/latest).
+
+## Desktop agent boundary
+
+The local Bots service owns desktop IM bindings, tasks and model selection without a VOS host. The hosts manager never launches a second ZCode workspace. Host-specific mentions must resolve using the selected host's identity in the current conversation, and fail closed when that host is removed.

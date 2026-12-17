@@ -111,14 +111,13 @@ async function showDiagnosis(host, app) {
   const current = await request('app-status', { id: host.id, appId: app.id });
   const summary = element('p', [current.version, current.state, current.status, current.stage].filter(Boolean).join(' · '));
   const diagnostic = current.error ? element('pre', current.error) : element('p',
-    t('VOS has no recorded app error. Open the host workspace to check containers and logs in Model connections → VOS operations.',
-      'VOS 暂无应用错误记录。可在该主机的工作区里打开「模型连接 → VOS 运维」查看容器和日志。'));
+    t('VOS has no recorded app error. Copy the diagnostic prompt into your current chat.',
+      'VOS 暂无应用错误记录。可将诊断指令复制到当前对话。'));
   const assist = action(t('Copy a diagnostic prompt', '复制诊断指令'), async () => {
     await request('diagnostic-prompt', { id: host.id, appId: app.id });
     assist.textContent = t('Copied', '已复制');
   });
-  showOperation(host.name + ' · ' + itemName(app), summary, diagnostic, assist,
-    action(t('Open ZCode workspace', '打开 ZCode 工作区'), () => request('workspace', { id: host.id })));
+  showOperation(host.name + ' · ' + itemName(app), summary, diagnostic, assist);
 }
 
 async function configureInstall(host, app, sourceId) {
@@ -212,7 +211,6 @@ function render() {
       : t('Checking…', '检查中…'))));
     const buttons = element('div', undefined, 'actions');
     buttons.append(
-      action(t('Open workspace', '打开工作区'), () => request('workspace', { id: host.id })),
       action(t('Open VOS', '打开 VOS'), () => request('portal', { id: host.id })),
       action(t('Refresh', '刷新'), () => refresh(host)),
       action(t('Edit', '编辑'), () => {

@@ -234,3 +234,55 @@ test("ViviCode checks signed GitHub versions and retries failed downloads withou
   await assert.rejects(download(async () => new Response("corrupt"), release, file + ".bad"));
   await assert.rejects(readFile(file + ".bad"), { code: "ENOENT" });
 });
+
+test("local skills need no VOS login and app mentions stay bound to the selected account", async (t) => {
+  const { mkdtemp, readFile, rm, readdir } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join, resolve } = await import("node:path");
+  const { appSkillName, startAgentSkills } = await import("../../packages/desktop/build/vivicode-vos/vivi-vos-skills.mjs");
+  const root = await mkdtemp(join(tmpdir(), "vivi-agent-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  let hosts = [];
+  let approved = false;
+  const bridge = await startAgentSkills({
+    root,
+    reimbursement: resolve("ictrek.app/runtime/skills/reimbursement"),
+    hosts: async () => hosts,
+    approve: async () => approved,
+    call: async (host, route, options) => route.startsWith("/v1000/app/list")
+      ? { data: [{ app_id: "com.ictrek.hybrag" }] }
+      : { user: host.username, route, json: options?.json },
+  });
+  t.after(() => bridge.close());
+  await bridge.refresh();
+  assert.deepEqual(await readdir(bridge.dir), ["reimbursement"]);
+  hosts = ["alice", "bob"].map((username, i) => ({
+    id: String(i).repeat(12), name: "LAN", username, origin: "https://example.test", password: "encrypted",
+  }));
+  await bridge.refresh();
+  const name = appSkillName(hosts[0], "com.ictrek.hybrag");
+  const read = (file) => readFile(join(bridge.dir, name, file), "utf8");
+  const skill = await read("SKILL.md");
+  assert.match(skill, /alice/);
+  assert.doesNotMatch(skill, /bob|encrypted/);
+  const url = skill.match(/http:\/\/127\.0\.0\.1:\d+\/vivi-hybrag-[a-f0-9]+/)[0];
+  const authorization = (await read("access.curl")).match(/Bearer [a-f0-9]+/)[0];
+  const headers = { authorization };
+  assert.equal((await fetch(url)).status, 403);
+  assert.equal((await fetch(url, { headers })).status, 403);
+  approved = true;
+  assert.equal((await (await fetch(url, { headers })).json()).user, "alice");
+  const search = async (ids) => fetch(url, {
+    headers, method: "POST", body: JSON.stringify({ query: "VOS", knowledge_base_ids: ids }),
+  });
+  assert.equal((await search(["../other"])).status, 400);
+  assert.deepEqual(await (await search(["kb", "kb"])).json(), {
+    user: "alice", route: "/app/com.ictrek.hybrag/api/v1/knowledge-search",
+    json: { query: "VOS", knowledge_base_ids: ["kb"], match_count: 6 },
+  });
+  hosts = hosts.slice(1);
+  assert.equal((await fetch(url, { headers })).status, 410);
+  await bridge.refresh();
+  assert.equal((await fetch(url, { headers })).status, 403);
+  await assert.rejects(read("SKILL.md"), { code: "ENOENT" });
+});

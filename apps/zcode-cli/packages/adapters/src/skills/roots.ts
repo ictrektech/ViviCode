@@ -44,6 +44,10 @@ export async function resolveDefaultSkillRoots(
   }
 
   if (includeZcode) {
+    const desktopSkills = process.env.ZCODE_VIVICODE_SKILLS_DIR;
+    if (desktopSkills && isAbsolute(desktopSkills)) {
+      roots.push(root(desktopSkills, "user", "zcode", nextPriority()));
+    }
     roots.push(...skillRootsForBase(home, "user", nextPriority));
   }
 

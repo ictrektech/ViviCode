@@ -2,7 +2,7 @@
 
 Electron Main owns a saved host and its encrypted credential. Browser windows
 are scoped to one host and account. The renderer can ask Main to manage saved
-hosts, while the remote workspace can request only its own app OAuth grant.
+hosts, while local skills request approved resources through the selected host.
 The voice adapter listens only on loopback and accepts a temporary host-process
 credential. A selected model remains bound to its saved host for each request.
 
@@ -21,3 +21,9 @@ account, API key, VOS host or model must reach the workspace. Losing an official
 session must leave the workspace accessible. Provider requests open model
 settings. VOS hosts still require independent authentication. Other desktop
 distributions keep their existing startup policy.
+
+Local Bots and local @ skills require no host. Saved hosts contribute app-specific
+skills to the local agent catalog. A skill references only the selected saved
+host and account. Removing a host revokes access even in an existing chat.
+Only app status and explicitly mapped reads are exposed. Resource reads require
+confirmation. The CLI never receives a VOS account password or platform token.

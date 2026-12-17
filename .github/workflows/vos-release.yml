@@ -146,6 +146,11 @@ jobs:
           trap 'rm -rf "$stage"' EXIT
           ditto -x -k "packages/desktop/dist/ViviCode-$PACKAGE_VERSION-mac-$TARGET_ARCH.zip" "$stage"
           node packages/desktop/scripts/vivicode-startup-smoke.mjs "$stage/ViviCode.app/Contents/MacOS/ViviCode"
+      - name: Verify unpacked Windows ViviCode starts without an official account
+        if: matrix.platform == 'win'
+        shell: pwsh
+        timeout-minutes: 5
+        run: node packages/desktop/scripts/vivicode-startup-smoke.mjs "$PWD/packages/desktop/dist/win-unpacked/ViviCode.exe"
       - uses: actions/upload-artifact@v6
         with:
           name: desktop-${{ matrix.platform }}-${{ matrix.arch }}

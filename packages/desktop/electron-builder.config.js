@@ -856,7 +856,14 @@ export default {
   },
   extraResources: [
     ...(desktopProductIdentity.flavor === "vivicode"
-      ? [{ from: "build/vivicode-vos", to: "vivicode-vos", filter: ["vivi-vos-*"] }]
+      ? [
+          { from: "build/vivicode-vos", to: "vivicode-vos", filter: ["vivi-vos-*"] },
+          {
+            from: "../../ictrek.app/runtime/skills/reimbursement",
+            to: "vivicode-vos/reimbursement",
+            filter: ["SKILL.md", "LICENSE-v-harness", "scripts/**/*", "assets/**/*"],
+          },
+        ]
       : []),
     ...(targetPlatform.os === "win32"
       ? [

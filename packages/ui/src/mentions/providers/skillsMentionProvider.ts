@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { ZCODE_PRODUCT_FLAVOR } from "@zcode/shared";
 import type { Locale, SkillScope, ZCodeProvider } from "@zcode/shared";
 import type { MentionCategoryResult, MentionItem } from "@/mentions/mentionTypes.js";
 import { filterMentionItemsWithOptions } from "@/mentions/mentionSearch.js";
@@ -44,7 +45,10 @@ export function mapSkillsToMentionItemsForTest(
     return {
       id: `skill:${skill.id}`,
       category: "skills",
-      label: reimbursement && locale?.startsWith("zh") ? "报销" : skill.name,
+      label: reimbursement && locale?.startsWith("zh") ? "报销" :
+        ZCODE_PRODUCT_FLAVOR === "vivicode" && /^vivi-[a-z0-9-]+-[a-f0-9]{12}$/.test(skill.name)
+          ? skill.description.split(" · VOS ")[0] || skill.name
+          : skill.name,
       description: description ? `${sourceLabel} · ${description}` : sourceLabel,
       value: skill.name,
       markdown: buildSkillMentionMarkdown(skill.name, skill.path),
@@ -89,7 +93,7 @@ export function useSkillsMentionProvider(
     () =>
       mapSkillsToMentionItemsForTest(
         filterSkillsForProvider(skills, provider).filter(
-          (skill) => skill.enabled && (!reimbursementOnly || skill.name === "reimbursement"),
+          (skill) => skill.enabled && (!reimbursementOnly || ZCODE_PRODUCT_FLAVOR === "vivicode" || skill.name === "reimbursement"),
         ),
         locale,
       ),
