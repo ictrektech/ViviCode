@@ -193,7 +193,7 @@ jobs:
                 git log --no-merges --pretty='- %s (%h)' "$previous..$GITHUB_SHA"
               fi
             } > release-notes.md
-            gh release create "$tag" --verify-tag --draft --title "ViviCode and ZCode $version" --notes-file release-notes.md
+            gh release create "$tag" --verify-tag --draft --title "$tag" --notes-file release-notes.md
           fi
           bash packages/desktop/scripts/verify-macos-release.sh "$version"
           (cd release-assets && sha256sum "${assets[@]}" > SHA256SUMS.txt)
