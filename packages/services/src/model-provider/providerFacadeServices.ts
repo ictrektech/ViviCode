@@ -269,3 +269,172 @@ function toEvent<T>(subscribe: (listener: (event: T) => void) => () => void): Ev
     return { dispose };
   };
 }
+
+type SchedulerApi = "openai-chat-completions" | "openai-responses" | "anthropic-messages";
+type SchedulerModel = {
+  id: string;
+  api: SchedulerApi;
+  vision: boolean;
+  reasoningLevel?: { values: string[]; map: string };
+};
+
+const schedulerProviders: Record<SchedulerApi, string> = {
+  "openai-chat-completions": "V-Scheduler",
+  "openai-responses": "V-Scheduler (Responses)",
+  "anthropic-messages": "V-Scheduler (Anthropic)",
+};
+
+export function isSchedulerModel(value: unknown): value is SchedulerModel {
+  if (!value || typeof value !== "object") return false;
+  const model = value as Partial<SchedulerModel>;
+  return typeof model.id === "string" && model.id.length > 0 &&
+    typeof model.api === "string" && Object.hasOwn(schedulerProviders, model.api) &&
+    typeof model.vision === "boolean" &&
+    (model.reasoningLevel === undefined || (
+      model.reasoningLevel !== null && Array.isArray(model.reasoningLevel.values) &&
+      model.reasoningLevel.values.length > 0 &&
+      model.reasoningLevel.values.every((level) => typeof level === "string") &&
+      typeof model.reasoningLevel.map === "string"
+    ));
+}
+
+export async function synchronizeSchedulerModels(
+  settings: IProviderSettingsService,
+  baseUrl: string,
+  key: string,
+  models: SchedulerModel[],
+  hostName?: string,
+): Promise<void> {
+  const hostPath = hostName === undefined ? undefined : managedHostId(baseUrl);
+  let view = await settings.getView();
+  for (const [api, protocolName] of Object.entries(schedulerProviders) as [SchedulerApi, string][]) {
+    const providerName = hostName ? `${protocolName} · ${hostName}` : protocolName;
+    const available = new Map(models.filter(model => model.api === api).map(model => [model.id, model]));
+    const existing = view.providers.find(provider =>
+      provider.effectiveConfig.api?.type === api &&
+      (provider.effectiveConfig.api.baseUrl === baseUrl ||
+        (hostPath !== undefined && isHostProvider(provider.effectiveConfig.api.baseUrl, hostPath))),
+    );
+    if (!existing && available.size === 0) continue;
+    const access = { type: "api-key" as const, apiKey: key };
+    const config = { api: { type: api, baseUrl }, access };
+    let providerId = existing?.providerId;
+    if (!providerId) {
+      const created = await settings.createPersonalProvider({ providerName, initialConfig: config });
+      providerId = created.providerId;
+      view = created.view;
+    }
+    const oldAccess = existing?.effectiveConfig.access;
+    if (existing && (existing.effectiveConfig.api?.baseUrl !== baseUrl ||
+      oldAccess?.type !== "api-key" || oldAccess.apiKey !== key)) {
+      view = await settings.savePersonalProviderOverlay(providerId, config);
+    }
+    for (const model of existing?.models ?? []) {
+      const current = available.get(model.modelId);
+      if (!current) {
+        view = await settings.deletePersonalModel(providerId, model.modelId);
+        continue;
+      }
+      const reasoning = current.reasoningLevel;
+      const personal = model.personalExactConfig;
+      const previous = personal?.optionSpecs?.reasoningLevel;
+      if (reasoning && (
+        reasoning.map !== previous?.map ||
+        JSON.stringify(reasoning.values) !== JSON.stringify(previous?.values)
+      )) {
+        // 仅刷新 Scheduler 声明的思考档位，其他个人模型设置按原配置保留。
+        view = await settings.savePersonalModelDraft({
+          providerId,
+          originalModelId: model.modelId,
+          nextModelId: model.modelId,
+          personalConfig: {
+            ...personal,
+            optionSpecs: { ...personal?.optionSpecs, reasoningLevel: reasoning },
+          },
+          useRecommendedConfig: model.useRecommendedConfig,
+          basedOnRevision: view.revision,
+        });
+      }
+      available.delete(model.modelId);
+    }
+    for (const model of available.values()) {
+      view = await settings.addPersonalModel(providerId, model.id, {
+        enabled: true,
+        properties: { inputFormat: { supportsImage: model.vision } },
+        ...(model.reasoningLevel ? { optionSpecs: { reasoningLevel: model.reasoningLevel } } : {}),
+      }, true);
+    }
+  }
+}
+
+const managedHostUrl = /^http:\/\/127\.0\.0\.1:\d+\/_vivicode\/scheduler\/([0-9a-f-]{36})\/v1$/u;
+
+function managedHostId(url: string | undefined): string | undefined {
+  return url ? managedHostUrl.exec(url)?.[1] : undefined;
+}
+
+function isHostProvider(url: string | undefined, hostId: string): boolean {
+  return managedHostId(url) === hostId;
+}
+
+type LanCatalog = { id: string; name: string; models: SchedulerModel[] | null };
+
+function isLanCatalog(value: unknown): value is LanCatalog {
+  if (!value || typeof value !== "object") return false;
+  const host = value as Partial<LanCatalog>;
+  return typeof host.id === "string" && /^[0-9a-f-]{36}$/u.test(host.id) &&
+    typeof host.name === "string" &&
+    (host.models === null || (Array.isArray(host.models) && host.models.every(isSchedulerModel)));
+}
+
+export function startDesktopSchedulerSync(
+  settings: IProviderSettingsService,
+  origin: string,
+  key: string,
+  onError: () => void,
+): () => void {
+  const lifetime = new AbortController();
+  let timer: NodeJS.Timeout | undefined;
+
+  async function refresh(): Promise<void> {
+    try {
+      const response = await fetch(`${origin}/v1/chat/providers`, {
+        headers: { authorization: `Bearer ${key}` },
+        signal: AbortSignal.any([AbortSignal.timeout(25_000), lifetime.signal]),
+        redirect: "error",
+      });
+      if (!response.ok) return;
+      const payload: unknown = await response.json();
+      if (!payload || typeof payload !== "object" || !("data" in payload)) return;
+      const hosts = payload.data;
+      if (!Array.isArray(hosts) || !hosts.every(isLanCatalog)) return;
+
+      for (const host of hosts) {
+        if (lifetime.signal.aborted) return;
+        if (host.models === null) continue;
+        const baseUrl = `${origin}/_vivicode/scheduler/${host.id}/v1`;
+        await synchronizeSchedulerModels(settings, baseUrl, key, host.models, host.name);
+      }
+
+      const savedHosts = new Set(hosts.map((host) => host.id));
+      const { providers } = await settings.getView();
+      for (const provider of providers) {
+        if (lifetime.signal.aborted) return;
+        const hostId = managedHostId(provider.effectiveConfig.api?.baseUrl);
+        if (hostId && !savedHosts.has(hostId)) {
+          await settings.deletePersonalProvider(provider.providerId);
+        }
+      }
+    } catch {
+      if (!lifetime.signal.aborted) onError();
+    } finally {
+      if (!lifetime.signal.aborted) timer = setTimeout(() => void refresh(), 30_000).unref();
+    }
+  }
+
+  void refresh();
+  return () => {
+    lifetime.abort();
+    clearTimeout(timer);
+  };
+}

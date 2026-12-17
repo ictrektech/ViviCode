@@ -70,3 +70,42 @@ test("Computer Use stays disabled outside the authorized desktop driver and afte
   assert.equal((await list).isError, true);
   await controlled.dispose();
 });
+
+test("the LAN chat catalog keeps model requests on the selected host", async (t) => {
+  const hostA = { id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", name: "Host A", password: "fixture" };
+  const hostB = { id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", name: "Host B", password: "fixture" };
+  const forwarded = [];
+  const relay = await startVosAsrBridge({
+    hosts: async () => [hostA, hostB],
+    request: async (host, path, options) => {
+      if (path.endsWith("/api/v1/models")) {
+        return Response.json({ models: [
+          { id: "auto", kind: "chat", endpoints: ["chat/completions"] },
+          { id: host.id, endpoints: ["messages"], capabilities: ["vision"] },
+          { id: "asr", kind: "asr" },
+        ] });
+      }
+      assert.equal(path, "/api/com.ictrek.v-scheduler/v1/messages");
+      forwarded.push({ host: host.id, model: JSON.parse(options.body).model });
+      return new Response("data: complete\n\n", { headers: { "content-type": "text/event-stream" } });
+    },
+  });
+  t.after(relay.close);
+  const headers = { authorization: "Bearer " + relay.key };
+  const { data } = await (await fetch(relay.origin + "/v1/chat/providers", { headers })).json();
+  assert.deepEqual(data.map((host) => host.models.map((model) => model.id)), [
+    ["auto", hostA.id], ["auto", hostB.id],
+  ]);
+
+  const url = relay.origin + "/_vivicode/scheduler/" + hostB.id + "/v1/messages?beta=true";
+  const prompt = (model) => fetch(url, {
+    method: "POST",
+    headers: { "x-api-key": relay.key, "content-type": "application/json" },
+    body: JSON.stringify({ model, stream: true }),
+  });
+  assert.equal((await prompt(hostA.id)).status, 404);
+  const response = await prompt(hostB.id);
+  assert.equal(response.headers.get("content-type"), "text/event-stream");
+  assert.equal(await response.text(), "data: complete\n\n");
+  assert.deepEqual(forwarded, [{ host: hostB.id, model: hostB.id }]);
+});

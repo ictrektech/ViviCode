@@ -284,6 +284,8 @@ export {
   createProviderSettingsService,
   IModelSelectionService,
   IProviderSettingsService,
+  isSchedulerModel,
+  synchronizeSchedulerModels,
 } from "./model-provider/providerFacadeServices.js";
 export { createAccountRequestAuthService } from "./model-provider/accountRequestAuthService.js";
 export type { IAccountRequestAuthService } from "./model-provider/accountRequestAuthService.js";
@@ -538,6 +540,7 @@ import {
 import {
   IModelSelectionService,
   IProviderSettingsService,
+  startDesktopSchedulerSync,
 } from "./model-provider/providerFacadeServices.js";
 import { createProviderSettingsConnectivityTester } from "./model-provider/providerSettingsConnectivity.js";
 import {
@@ -3384,6 +3387,14 @@ export function createLocalServices(options: {
 
   providerRuntimes.set(services, providerRuntime);
   providerProvisioningSources.set(services, providerProvisioningSource);
+  if (options?.serviceAuthorityMode === "desktop-local" && viviVoiceOrigin && viviVoiceKey) {
+    providerProvisioningDisposers.push(startDesktopSchedulerSync(
+      providerRuntime.providerSettings,
+      viviVoiceOrigin,
+      viviVoiceKey,
+      () => accountProviderRuntimeLog.warn("ViviCode LAN model synchronization failed"),
+    ));
+  }
   providerProvisioningTriggerDisposers.set(services, providerProvisioningDisposers);
   // desktop-attached-remote 的组织态在远端 Host 库里，由远端自己的扫描器归档；本机不扫。
   if (!isDesktopAttachedRemote) {

@@ -4,6 +4,8 @@ ViviCode is the desktop distribution of this fork for macOS and Windows. It has 
 
 Each production release starts with the existing VOS trigger tag. GitHub Actions builds the ARM and AMD VOS pull package from the registered service images and packages the macOS Apple Silicon, macOS Intel and Windows x64 desktop installers from the tagged source. All artifacts must pass validation before publication. The single GitHub release contains the pull package, desktop installers and SHA-256 checksums. It remains a draft until the stable VOS App Store accepts the matching version. A failed installation build or store publication does not expose a partial GitHub release.
 
+GitHub Actions signs both macOS builds with Developer ID Application and submits them for Apple notarization. The release uploads a stapled DMG and a ZIP containing the stapled app for each architecture. The Windows installer is unsigned. The signing certificate, its password and the App Store Connect notarization key are supplied through the `vivicode-build` GitHub environment. Candidate runs exercise the same signing and notarization steps.
+
 The desktop release uses a separate build identity and cannot receive the upstream ZCode automatic updater or forced upgrade gate. The existing ZCode OAuth callback scheme remains available for official providers. Native association follows the operating system’s selected handler if multiple editions are installed. ViviCode uses the selected VOS workspace for account-bound platform capabilities.
 
 ## VOS connection behavior
@@ -33,3 +35,10 @@ The microphone’s model picker lists authorized V-Scheduler ASR models with the
 The hosts panel’s **Inspect** action reads the app lifecycle and workflow state. Use the selected host’s **Model connections → VOS operations** for account-scoped diagnostic logs and repair proposals. **App Store** searches the host’s default catalog and can submit installation or upgrade with user confirmation. Uninstall preserves data. All write operations use the current VOS permissions and async task status.
 
 The local Computer Use adapter uses the pinned MIT-licensed `@trycua/cua-driver` through the existing `node_repl` permission and call ledger. Enable the Computer Use plugin in a local workspace and grant the relevant OS permissions. The packaged driver supports observing windows and supported UI actions. The open-source driver does not implement semantic text selection, generic accessibility actions or clipboard paste. The adapter and native dependency staging are based on [ZCode-CE source](https://github.com/Zcode-CE/Zcode-CE/tree/ad1540e5b606f2371731a9f30b75599cc63a2e29/packages/zcode-cua), under Apache-2.0.
+
+The local model picker shows a V-Scheduler provider for each reachable,
+authenticated LAN host and each supported wire protocol. The desktop refreshes
+the catalog without removing personal providers. OpenAI Chat Completions,
+OpenAI Responses and Anthropic Messages requests are forwarded through the
+matching host’s gateway. The host reconciles the model ID before sending a
+request. ASR remains a separate microphone selection.

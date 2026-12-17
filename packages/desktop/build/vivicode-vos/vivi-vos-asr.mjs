@@ -1,3 +1,4 @@
+import { createDesktopChatRoute } from './vivi-vos-chat.mjs';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 function schedulerAsrModels(catalog) {
@@ -30,6 +31,7 @@ async function audioForm(req) {
 
 export async function startVosAsrBridge({ hosts, request }) {
   const key = randomBytes(32).toString('hex');
+  const chat = createDesktopChatRoute(request);
   const readModels = async (host) => {
     const response = await request(host, routePrefix + '/api/v1/models');
     if (!response.ok) throw new Error('V-Scheduler model discovery failed.');
@@ -42,7 +44,10 @@ export async function startVosAsrBridge({ hosts, request }) {
       res.end(JSON.stringify(body));
     }
     try {
-      if (req.headers.authorization !== 'Bearer ' + key) return reply(401, { error: 'Invalid desktop ASR authorization.' });
+      const anthropicRequest = /\/v1\/messages(?:\?|$)/u.test(req.url);
+      if (req.headers.authorization !== 'Bearer ' + key && !(anthropicRequest && req.headers['x-api-key'] === key)) {
+        return reply(401, { error: 'Invalid desktop V-Scheduler authorization.' });
+      }
       const available = (await hosts()).filter((host) => host.password);
       if (req.method === 'GET' && req.url === '/v1/audio/models') {
         const results = await Promise.allSettled(available.map(async (host) => {
@@ -57,7 +62,8 @@ export async function startVosAsrBridge({ hosts, request }) {
         }
         return reply(200, { data: results.flatMap((result) => result.status === 'fulfilled' ? result.value : []) });
       }
-      if (req.method !== 'POST' || req.url !== transcriptionPath) return reply(404, { error: 'Unknown desktop ASR route.' });
+      if (req.url !== transcriptionPath) return await chat(req, res, available, reply);
+      if (req.method !== 'POST') return reply(405, { error: 'Use POST for transcription.' });
       const incoming = await audioForm(req);
       const selection = incoming.get('model');
       const separator = typeof selection === 'string' ? selection.indexOf(':') : -1;
@@ -76,7 +82,9 @@ export async function startVosAsrBridge({ hosts, request }) {
         const value = incoming.get(name);
         if (typeof value === 'string' && value) body.set(name, value.slice(0, 2000));
       }
-      const upstream = await request(host, routePrefix + transcriptionPath, { method: 'POST', body });
+      const controller = new AbortController();
+      res.once('close', () => controller.abort());
+      const upstream = await request(host, routePrefix + transcriptionPath, { method: 'POST', body, signal: controller.signal });
       if (!upstream.ok) return reply(upstream.status, { error: 'V-Scheduler transcription failed on ' + host.name + '.' });
       const result = await upstream.json();
       if (typeof result.text !== 'string') return reply(502, { error: 'V-Scheduler returned an invalid transcription.' });

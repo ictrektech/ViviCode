@@ -293,11 +293,12 @@ export async function configureVosAsr() {
   if (asrBridge) return { origin: asrBridge.origin, key: asrBridge.key };
   asrBridge = await startVosAsrBridge({
     hosts: loadHosts,
-    async request(host, route, { method = 'GET', body } = {}) {
+    async request(host, route, { method = 'GET', body, headers, signal } = {}) {
       const token = await platformToken(host);
       return hostSession(host).fetch(new URL(route, host.origin).href, {
-        method, body, headers: { authorization: 'Bearer ' + token },
-        redirect: 'error', signal: AbortSignal.timeout(method === 'GET' ? 15000 : 120000),
+        method, body, headers: { ...headers, authorization: 'Bearer ' + token },
+        redirect: 'error',
+        signal: AbortSignal.any([AbortSignal.timeout(method === 'GET' ? 15_000 : 120_000), ...(signal ? [signal] : [])]),
       });
     },
   });
