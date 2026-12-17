@@ -317,7 +317,7 @@ test("mapped HTTPS is independent of SSH and credential-free internal HTTP", asy
   assert.equal(vosOrigin("example.test", "9443"), "https://example.test:9443");
   assert.equal(vosOrigin("https://example.test:443"), "https://example.test");
   assert.throws(() => vosOrigin("example.test", 0));
-  assert.deepEqual(connectionOptions({}), { sshUser:"ictrek", sshPort:22, debugPort:1182 });
+  assert.deepEqual(connectionOptions({}), { sshUser:"", sshPort:22, debugPort:1182 });
   const http = createServer((req,res) => {
     assert.equal(req.url, "/ping");
     assert.equal(req.headers.authorization, undefined);

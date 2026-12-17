@@ -10,8 +10,8 @@ export function port(value, fallback) {
 }
 
 export function connectionOptions(data) {
-  const sshUser = String(data.sshUser || 'ictrek').trim();
-  if (!/^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$/.test(sshUser)) throw new Error('Invalid SSH username');
+  const sshUser = String(data.sshUser ?? '').trim();
+  if (sshUser && !/^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$/.test(sshUser)) throw new Error('Invalid SSH username');
   return { sshUser, sshPort: port(data.sshPort, 22), debugPort: port(data.debugPort, 1182) };
 }
 
@@ -31,6 +31,7 @@ export function checkHttp(host) {
 
 export function checkSsh(Client, host, credential, confirm, retain) {
   const { sshUser, sshPort } = connectionOptions(host);
+  if (!sshUser) return Promise.reject(new Error('SSH user required'));
   return new Promise((resolve, reject) => {
     const client = new Client();
     let verified = false;

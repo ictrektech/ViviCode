@@ -216,12 +216,16 @@ function checks(host) {
     byId('operation-status').textContent = ok ? t('Connected for 15 minutes. Type @SSH in chat.', '已连接 15 分钟，可在当前对话输入 @SSH。') : t('Cancelled', '已取消');
   };
   const buttons = element('div', undefined, 'actions');
-  buttons.append(action(t('Connect with password','密码连接 SSH'), () => run(false)),
-    action(t('Choose SSH key','选择 SSH 私钥'), () => run(true)),
-    action('HTTP ' + host.debugPort + ' /ping', async () => {
+  if (host.sshUser) buttons.append(action(t('Connect with password','密码连接 SSH'), () => run(false)),
+    action(t('Choose SSH key','选择 SSH 私钥'), () => run(true)));
+  buttons.append(action('HTTP ' + host.debugPort + ' /ping', async () => {
       const result = await request('debug-ping', { id: host.id });
       byId('operation-status').textContent = result ? 'HTTP ' + result : t('Internal HTTP unreachable', '内部 HTTP 不可达');
     }));
+  if (!host.sshUser) {
+    showOperation(host.name, element('p', t('To enable SSH, edit the host and enter a system username under Optional diagnostics.', '如需启用 SSH，请编辑主机，在「可选诊断端口」中填写系统账号。')), buttons);
+    return;
+  }
   showOperation(host.sshUser + '@' + new URL(host.origin).hostname + ':' + host.sshPort,
     element('p', t('Connect for 15 minutes. Approve each command individually. SSH credentials are not saved.', 'SSH 连接保留 15 分钟，每条命令需单独确认。不保存 SSH 密码或私钥。')), secret, buttons);
   operationPanel.addEventListener('close', () => { secret.value = ''; }, {once:true});
