@@ -101,9 +101,19 @@ jobs:
           fi
           echo "PACKAGE_VERSION=$version" >> "$GITHUB_ENV"
       - name: Install dependencies
+        shell: bash
         run: |
+          set -euo pipefail
           npm install --global pnpm@10.33.2
-          pnpm install --frozen-lockfile
+          if [[ "$RUNNER_OS" != Windows ]]; then
+            pnpm install --frozen-lockfile
+          else
+            # Avoid parallel hoisted-package renames colliding on the Windows workspace.
+            if ! pnpm install --frozen-lockfile --child-concurrency=1 --network-concurrency=8 --package-import-method=copy; then
+              rm -rf node_modules
+              pnpm install --frozen-lockfile --child-concurrency=1 --network-concurrency=4 --package-import-method=copy
+            fi
+          fi
       - name: Check desktop source
         if: matrix.platform == 'mac' && matrix.arch == 'arm64'
         run: |
