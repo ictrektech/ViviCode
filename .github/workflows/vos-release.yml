@@ -118,6 +118,13 @@ jobs:
         if: matrix.platform == 'mac' && matrix.arch == 'arm64'
         run: |
           node --test scripts/test/vivicode-lan.test.mjs
+          export VIVI_TEST_CERT_DIR="$(mktemp -d "$RUNNER_TEMP/vivi-tls.XXXXXXXX")"
+          trap 'rm -rf "$VIVI_TEST_CERT_DIR"' EXIT
+          for cert in initial replacement; do
+            openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+              -keyout "$VIVI_TEST_CERT_DIR/$cert.key" -out "$VIVI_TEST_CERT_DIR/$cert.crt"
+          done
+          pnpm --dir packages/desktop exec electron --user-data-dir="$VIVI_TEST_CERT_DIR/profile" "$PWD/scripts/test/vivicode-certificate.cjs"
           pnpm architecture:check --changed
           pnpm typecheck
           pnpm lint

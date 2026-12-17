@@ -8,6 +8,7 @@ fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:
 label { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 input, button { font: inherit; color: inherit; background: Field; border: 1px solid color-mix(in srgb, CanvasText 25%, Canvas); border-radius: 6px; padding: 7px 10px; }
 button { width: fit-content; cursor: pointer; }
+#save-button, #cancel-edit { align-self: end; }
 button:disabled { opacity: .6; cursor: default; }
 details { min-width: 0; }
 summary { cursor: pointer; }

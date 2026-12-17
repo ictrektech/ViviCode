@@ -264,3 +264,8 @@ The fork’s desktop packages run on macOS and Windows. ViviCode and the VOS
 edition of ZCode ship together from the same tag and source revision.
 See the [ViviCode guide](docs/desktop/vivicode-vos.md) for LAN hosts,
 V-Scheduler transcription, app management and local Computer Use.
+
+在 ViviCode 的「设置 → 通用」中打开「VOS 主机与运维」或「机器人管理」。
+首次连接使用自签名证书的主机时，先向管理员核对弹窗里的 SHA-256 指纹，再点「信任并连接」。
+指纹变化时会阻止连接。核实新证书后，编辑主机、更新指纹并重新输入密码。
+要管理远端机器人，先打开对应主机的工作区，再从账户菜单进入「机器人管理」。

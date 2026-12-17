@@ -204,17 +204,22 @@ def main():
     attempt = job["run_attempt"]
     output = BUILD / version / f"mac-{run_id}-{attempt}"
     output.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(dir=output))
-    inputs = [prepare(run_id, version, arch, work) for arch in ("arm64", "x64")]
-    proof = work / f"mac-{run_id}-{attempt}.cms"
-    assets = sign(inputs, work, f"{REPO} {sha} {run_id} {attempt} {version}", proof)
-    if not args.candidate:
-        tag = "v" + version
-        if github("release", "view", tag, "--json", "isDraft", "--jq", ".isDraft") != "true":
-            raise SystemExit("Expected the paired draft release")
-        github("release", "upload", tag, *assets, "--clobber")
-        github("release", "upload", tag, proof, "--clobber")
-    print("Verified signed Mac assets:", work)
+    with tempfile.TemporaryDirectory(dir=output) as temp:
+        work = Path(temp)
+        inputs = [prepare(run_id, version, arch, work) for arch in ("arm64", "x64")]
+        proof = work / f"mac-{run_id}-{attempt}.cms"
+        assets = sign(inputs, work, f"{REPO} {sha} {run_id} {attempt} {version}", proof)
+        if not args.candidate:
+            tag = "v" + version
+            if github("release", "view", tag, "--json", "isDraft", "--jq", ".isDraft") != "true":
+                raise SystemExit("Expected the paired draft release")
+            github("release", "upload", tag, *assets, "--clobber")
+            github("release", "upload", tag, proof, "--clobber")
+        else:
+            for asset in [*assets, proof]:
+                shutil.move(asset, output / asset.name)
+            print("Verified candidate assets:", output)
+
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ Each production release starts with the existing VOS trigger tag. GitHub Actions
 
 GitHub Actions builds both Mac ZIPs without Apple credentials. Start the paired release from the signing Mac with `ictrek.app/scripts/update_version.sh`. Keep the Mac online while the script waits for the matching tag and commit, downloads the unsigned ZIPs, signs both apps with Developer ID, and submits each DMG to Apple. It reads `~/.apple.json` locally and requires Python 3.11+, Homebrew OpenSSL 3, Xcode and authenticated GitHub CLI access. The Mac staples the tickets, verifies Gatekeeper and uploads the signed DMGs and ZIPs to the release draft. CI checks the signed hashes against the pinned certificate fingerprint, commit, run and attempt before publishing. A renewed certificate requires updating the fingerprint in `verify-macos-release.sh`.
 
-To resume during the CI waiting period, run `python3 packages/desktop/scripts/sign-vivicode.py RUN_ID` from the matching clean release checkout. For a manual main-branch candidate, append `--candidate` to verify the signed assets locally. Windows installers are unsigned.
+To resume during the CI waiting period, run `python3 packages/desktop/scripts/sign-vivicode.py RUN_ID` from the matching clean release checkout. For a manual main-branch candidate, append `--candidate` to verify the signed assets locally. Signing removes extracted app bundles on exit. Candidate mode keeps the installer files and signature manifest. Windows installers are unsigned.
 
 The desktop release uses a separate build identity and cannot receive the upstream ZCode automatic updater or forced upgrade gate. The existing ZCode OAuth callback scheme remains available for official providers. Native association follows the operating system’s selected handler if multiple editions are installed. ViviCode uses the selected VOS workspace for account-bound platform capabilities.
 
@@ -30,7 +30,9 @@ Acceptance checks include matching installer and package version, original deskt
 Describe the plugin’s behavior in a workspace. Review the generated source and
 install it from the generated local test marketplace through plugin settings.
 
-Open **Help → VOS Hosts** and enter a LAN IP address or HTTPS origin. A bare IP uses port 1180. For a privately issued certificate, enter the SHA-256 fingerprint verified on the VOS host. Choose **Open workspace** for the host’s ZCode session. The main application keeps its existing local and third-party model configuration.
+Open **Help → VOS Hosts** and enter a LAN IP address or HTTPS origin. A bare IP uses port 1180. You can also open **Settings → General → VOS hosts and operations**. Enter the VOS username and password. If the certificate is privately issued, check the displayed SHA-256 fingerprint with the administrator before choosing **Trust and connect**. Cancel sends no credentials and saves no changes. The desktop remembers the fingerprint for this host and account. If the certificate changes, verify its replacement independently, edit the saved fingerprint and enter the password again. Choose **Open workspace** for the host’s ZCode session. The main application keeps its existing local and third-party model configuration.
+
+Use **Settings → General → Manage bots** for local robots. To manage a VOS account’s robots, open that host’s workspace and choose **Manage bots** from the account menu. When V-Scheduler advertises the virtual chat model `auto`, it remains available even if the same route advertises OCR. V-Scheduler chooses the backend.
 
 The microphone’s model picker lists authorized V-Scheduler ASR models with their host name. Select one to use the host’s LAN inference API from your local composer. Choose **Automatic** to use the existing desktop voice service. The audio goes only to the chosen host. A deleted host or unavailable model returns an error.
 
@@ -44,3 +46,5 @@ the catalog without removing personal providers. OpenAI Chat Completions,
 OpenAI Responses and Anthropic Messages requests are forwarded through the
 matching host’s gateway. The host reconciles the model ID before sending a
 request. ASR remains a separate microphone selection.
+
+The desktop manager retries a read once after a network change, connection reset or timeout. It does not automatically repeat login submissions, app operations or certificate failures. Refresh after connectivity returns.

@@ -27,7 +27,8 @@ import type {
   UserInfo,
   ZCodeInteractionBehavior,
 } from "@zcode/shared";
-import { BUILTIN_MODEL_PROVIDER_IDS, isLocale } from "@zcode/shared";
+import { BotsDialog } from "@/BotsDialog.js";
+import { BUILTIN_MODEL_PROVIDER_IDS, DesktopCommandIds, isLocale, ZCODE_PRODUCT_FLAVOR } from "@zcode/shared";
 import {
   TID_SETTINGS_BACK_BUTTON,
   TID_SETTINGS_PAGE,
@@ -345,7 +346,7 @@ export function SettingsPage({
   onLogout?: () => void;
   user?: UserInfo | null;
 }) {
-  const { intl, localePreference, setLocalePreference } = useZCodeIntl();
+  const { intl, locale, localePreference, setLocalePreference } = useZCodeIntl();
   const { settingsSectionGroups, settingsSections } = useMemo(
     () =>
       createSettingsPageConfig({
@@ -358,6 +359,7 @@ export function SettingsPage({
   const isLinuxDesktop = Boolean(isDesktop && !isMacDesktop && !isWindowsDesktop);
   const usesInlineWindowControls = Boolean(isWindowsDesktop || isLinuxDesktop);
   const platform = usePlatform();
+  const [botsOpen, setBotsOpen] = useState(false);
   const remoteWorkspaceController = useOptionalRemoteWorkspaceController();
   const [activeSection, setActiveSection] = useState<SettingsSectionId>(() => {
     const initialSection = consumeInitialSettingsSection("general");
@@ -1842,6 +1844,20 @@ export function SettingsPage({
                           </div>
                         ) : null}
                         <div className="space-y-8">
+                          {activeSection === "general" && isDesktop && ZCODE_PRODUCT_FLAVOR === "vivicode" ? (
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                variant="outline"
+                                onClick={() => void platform.executeDesktopCommand(DesktopCommandIds.OpenVosHosts)}
+                              >
+                                {locale.startsWith("zh") ? "VOS 主机与运维" : "VOS hosts and operations"}
+                              </Button>
+                              <Button variant="outline" onClick={() => setBotsOpen(true)}>
+                                {intl.formatMessage({ id: "webRemoteControl.botChannel.manageBots" })}
+                              </Button>
+                              {botsOpen ? <BotsDialog open onOpenChange={setBotsOpen} /> : null}
+                            </div>
+                          ) : null}
                           {activeSection === "general" ? (
                             <GeneralSectionContent
                               localePreference={localePreference}

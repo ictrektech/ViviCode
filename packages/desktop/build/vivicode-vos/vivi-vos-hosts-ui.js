@@ -1,4 +1,4 @@
-const chinese = navigator.language.startsWith('zh');
+const chinese = window.viviVos.chinese;
 document.documentElement.lang = chinese ? 'zh-CN' : 'en';
 const t = (en, zh) => chinese ? zh : en;
 const byId = (id) => document.getElementById(id);
@@ -22,6 +22,21 @@ const tasks = new Map();
 const locale = chinese ? 'zh-CN' : 'en';
 const request = (command, payload) => window.viviVos.request(command, payload);
 
+function friendlyError(error) {
+  const message = String(error.message).replace(/^Error invoking remote method .*?: Error: /, '');
+  if (message.includes('VOS_TRUST_CANCELLED')) return t('Connection cancelled. Nothing was saved.', '已取消连接，未保存更改。');
+  if (message.includes('VOS_PIN_REENTER_PASSWORD')) return t('Re-enter the password after changing the fingerprint.', '更新指纹后，请重新输入密码。');
+  if (/VOS_PIN_MISMATCH|ERR_INSECURE_RESPONSE|ERR_CERT_INVALID/.test(message)) {
+    return t('Certificate mismatch. Verify the new fingerprint with your administrator before editing this host.',
+      '主机证书不匹配，已阻止连接。请向管理员核实新指纹后再编辑主机。');
+  }
+  if (message.includes('ERR_CERT_')) return t('Check the VOS certificate and system clock.', '请检查 VOS 证书和系统时间。');
+  if (/VOS HTTP 40[13]/.test(message)) return t('Check your VOS account and permissions.', '请检查 VOS 账号、密码和权限。');
+  if (/AbortError|timeout|timed out/i.test(message)) return t('VOS did not respond in time. Check the connection and refresh.', 'VOS 响应超时，请检查网络后刷新。');
+  if (message.includes('net::ERR_')) return t('Cannot reach VOS. Check the address, port and network.', '无法连接 VOS，请检查地址、端口和网络。');
+  return message;
+}
+
 function localized(value, fallback) {
   if (typeof value === 'string') return value;
   return value?.[locale] || value?.en || Object.values(value || {}).find((label) => typeof label === 'string') || fallback;
@@ -40,7 +55,7 @@ function action(label, onClick) {
   button.addEventListener('click', async () => {
     button.disabled = true;
     try { await onClick(); }
-    catch (error) { (operationPanel.open ? byId('operation-status') : notice).textContent = error.message; }
+    catch (error) { (operationPanel.open ? byId('operation-status') : notice).textContent = friendlyError(error); }
     finally { button.disabled = false; }
   });
   return button;
@@ -56,7 +71,7 @@ function modelName(model) {
 
 async function refresh(host) {
   try { status.set(host.id, await request('probe', { id: host.id })); }
-  catch (error) { status.set(host.id, { error: error.message }); }
+  catch (error) { status.set(host.id, { error: friendlyError(error) }); }
   render();
 }
 
@@ -174,7 +189,7 @@ async function openStore(host) {
   form.append(keyword, submit);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    void search().catch((error) => { results.textContent = error.message; });
+    void search().catch((error) => { results.textContent = friendlyError(error); });
   });
   showOperation(host.name + ' · ' + t('App Store', '应用商店'), form, results);
   await search();
@@ -280,7 +295,7 @@ form.addEventListener('submit', async (event) => {
     render();
     await Promise.allSettled(hosts.map(refresh));
   } catch (error) {
-    notice.textContent = error.message;
+    notice.textContent = friendlyError(error);
   } finally {
     save.disabled = false;
   }
@@ -290,4 +305,4 @@ request('list').then((saved) => {
   hosts = saved;
   render();
   return Promise.allSettled(hosts.map(refresh));
-}).catch((error) => { notice.textContent = error.message; });
+}).catch((error) => { notice.textContent = friendlyError(error); });

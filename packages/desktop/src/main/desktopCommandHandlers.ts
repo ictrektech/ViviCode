@@ -718,6 +718,12 @@ export async function executeDesktopCommand(options: {
         }
       }
       return;
+    case DesktopCommandIds.OpenVosHosts:
+      if (ZCODE_PRODUCT_FLAVOR === "vivicode") {
+        const { showViviCodeVosHosts } = await import("./desktopRuntimeEnv.js");
+        showViviCodeVosHosts();
+      }
+      return;
     case DesktopCommandIds.ShowAbout:
       await showAboutDialog(targetWindow ?? undefined, options.currentApplicationLocale);
       return;

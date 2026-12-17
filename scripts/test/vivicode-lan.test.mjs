@@ -109,3 +109,33 @@ test("the LAN chat catalog keeps model requests on the selected host", async (t)
   assert.equal(await response.text(), "data: complete\n\n");
   assert.deepEqual(forwarded, [{ host: hostB.id, model: hostB.id }]);
 });
+
+test("auto stays selectable with a mixed OCR and chat catalog", async () => {
+  const { schedulerModels } = await import("../../packages/desktop/build/vivicode-vos/vivi-vos-chat.mjs");
+  const mixed = { kind: "chat", endpoints: ["chat/completions", "ocr"], capabilities: ["ocr"] };
+  const models = schedulerModels({ models: [
+    { ...mixed, id: "auto" },
+    { ...mixed, id: "ocr-only" },
+    { kind: "asr", id: "speech" },
+  ] });
+  assert.deepEqual(models.map((model) => model.id), ["auto"]);
+});
+
+test("a network handoff retries one read, never a login or certificate failure", async () => {
+  const origin = vosOrigin("192.168.1.35");
+  let calls = 0;
+  const transport = async () => {
+    calls++;
+    if (calls !== 2) throw new Error("net::ERR_NETWORK_CHANGED");
+    return Response.json({ code: 0 });
+  };
+  await vosRequest(transport, origin, "/ping");
+  assert.equal(calls, 2);
+  await assert.rejects(vosRequest(transport, origin, "/v1000/user/login", { json: {} }));
+  assert.equal(calls, 3);
+  await assert.rejects(vosRequest(async () => {
+    calls++;
+    throw new Error("net::ERR_CERT_AUTHORITY_INVALID");
+  }, origin, "/ping"));
+  assert.equal(calls, 4);
+});

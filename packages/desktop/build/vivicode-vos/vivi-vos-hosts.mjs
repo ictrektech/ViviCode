@@ -55,8 +55,48 @@ function configureCertificates(partition, host) {
   } : null);
 }
 
+// Probe without cookies or credentials. Never accept a failed chain in this session.
+async function verifyHost(host) {
+  const probe = session.fromPartition('vivi-probe-' + randomUUID(), { cache: false });
+  const hostname = new URL(host.origin).hostname;
+  let observed;
+  probe.setCertificateVerifyProc((request, callback) => {
+    if (request.hostname !== hostname || !request.certificate?.data) return callback(-2);
+    const cert = request.certificate;
+    observed = {
+      pin: certFingerprint(cert.data), result: request.verificationResult,
+      from: cert.validStart * 1000, to: cert.validExpiry * 1000,
+    };
+    callback(host.pin ? (observed.pin === host.pin ? 0 : -2) : -3);
+  });
+  try {
+    await vosRequest(probe.fetch.bind(probe), host.origin, '/ping', { expectJson: false });
+    return host.pin;
+  } catch (error) {
+    if (!observed) throw error;
+    if (host.pin && host.pin !== observed.pin) throw new Error('VOS_PIN_MISMATCH');
+    if (host.pin || !['net::ERR_CERT_AUTHORITY_INVALID', 'net::ERR_CERT_COMMON_NAME_INVALID'].includes(observed.result)
+        || !(observed.from <= Date.now() && Date.now() < observed.to)) throw error;
+  } finally {
+    probe.setCertificateVerifyProc(null);
+    await probe.closeAllConnections();
+  }
+  const zh = app.getLocale().startsWith('zh');
+  const fingerprint = observed.pin.toUpperCase().match(/../g).join(':');
+  const choice = await dialog.showMessageBox(manager, {
+    type: 'warning', defaultId: 0, cancelId: 0, noLink: true,
+    buttons: zh ? ['取消', '信任并连接'] : ['Cancel', 'Trust and connect'],
+    message: zh ? '信任这台 VOS 主机的证书？' : 'Trust this VOS certificate?',
+    detail: host.origin + '\n\nSHA-256\n' + fingerprint + '\n\n' + (zh
+      ? '系统无法验证此证书。请向管理员核对指纹，确认一致后再发送登录信息。'
+      : 'The system cannot verify this certificate. Check the fingerprint with your administrator before sending credentials.'),
+  });
+  if (choice.response !== 1) throw new Error('VOS_TRUST_CANCELLED');
+  return observed.pin;
+}
+
 function hostSession(host) {
-  const partition = session.fromPartition('persist:vivi-vos-' + host.id);
+  const partition = session.fromPartition('persist:vivi-vos-' + host.id + (host.pin ? '-' + host.pin : ''));
   configureCertificates(partition, host);
   partition.webRequest.onBeforeSendHeaders({ urls: [host.origin + workspacePath + '*'] }, (details, callback) => {
     if (details.resourceType === 'mainFrame' && workspaceWindows.get(details.webContentsId)?.id === host.id) {
@@ -170,15 +210,21 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
     const password = String(data.password ?? '');
     if (password.length > 1024 || (password && !username)) throw new Error('Enter valid VOS credentials.');
     if (password && !safeStorage.isEncryptionAvailable()) throw new Error('The operating-system credential store is unavailable.');
+    let previous;
     let updated;
     let fresh;
     const next = await changeHosts(async (items) => {
       const existing = items.find((host) => host.origin === origin && host.username === username);
+      previous = existing;
       updated = {
-        id: existing?.id || randomUUID(), name, origin, username, pin,
+        id: existing?.id || randomUUID(), name, origin, username, pin: pin || existing?.pin || '',
         password: password ? safeStorage.encryptString(password).toString('base64') : existing?.password,
       };
-      const validation = session.fromPartition('vivi-vos-validation');
+      if (existing?.pin && existing.pin !== updated.pin && existing.password && !password) {
+        throw new Error('VOS_PIN_REENTER_PASSWORD');
+      }
+      updated.pin = await verifyHost(updated);
+      const validation = session.fromPartition('vivi-validation-' + randomUUID(), { cache: false });
       configureCertificates(validation, updated);
       try {
         if (updated.password) fresh = await login(updated, validation);
@@ -189,6 +235,12 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
       }
       return [...items.filter((item) => item.id !== updated.id), updated];
     });
+    if (previous && previous.pin !== updated.pin) {
+      for (const [key, win] of instances) if (key.startsWith(previous.id + ':')) win.destroy();
+      const old = hostSession(previous);
+      await old.closeAllConnections();
+      await old.clearStorageData();
+    }
     contexts.delete(updated.id);
     if (fresh) contexts.set(updated.id, fresh);
     for (const [id, active] of workspaceWindows) {
@@ -277,6 +329,7 @@ export function showVosHosts() {
     title: 'ViviCode · VOS',
     width: 930, height: 765, minWidth: 650, minHeight: 520, autoHideMenuBar: true,
     webPreferences: {
+      additionalArguments: [app.getLocale().startsWith('zh') ? '--vivi-language=zh' : '--vivi-language=en'],
       preload: path.join(projectDir(), 'vivi-vos-hosts-preload.cjs'),
       contextIsolation: true, sandbox: true, nodeIntegration: false,
     },
