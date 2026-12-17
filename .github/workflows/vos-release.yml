@@ -157,9 +157,6 @@ jobs:
         with:
           name: desktop-win-x64
           path: release-assets
-      - name: Require signed Mac assets from this release
-        timeout-minutes: 180
-        run: bash packages/desktop/scripts/verify-macos-release.sh
       - name: Validate matched artifacts and stage a draft
         id: release
         shell: bash
@@ -172,7 +169,6 @@ jobs:
                   "ViviCode-$version-mac-arm64.dmg" "ViviCode-$version-mac-arm64.zip"
                   "ViviCode-$version-mac-x64.dmg" "ViviCode-$version-mac-x64.zip"
                   "ViviCode-$version-win-x64.exe")
-          (cd release-assets && sha256sum "${assets[@]}" > SHA256SUMS.txt)
           echo "PACKAGE_VERSION=$version" >> "$GITHUB_ENV"
           echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
           if git rev-parse --verify -q "refs/tags/$tag" >/dev/null; then
@@ -183,8 +179,6 @@ jobs:
           fi
           if gh release view "$tag" --json isDraft > "$RUNNER_TEMP/paired-release.json" 2>/dev/null; then
             if jq -e '.isDraft == false' "$RUNNER_TEMP/paired-release.json" >/dev/null; then
-              gh release download "$tag" --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP"
-              cmp release-assets/SHA256SUMS.txt "$RUNNER_TEMP/SHA256SUMS.txt"
               echo "already_published=true" >> "$GITHUB_OUTPUT"
               exit
             fi
@@ -202,6 +196,8 @@ jobs:
             } > release-notes.md
             gh release create "$tag" --verify-tag --draft --title "ViviCode and ZCode $version" --notes-file release-notes.md
           fi
+          bash packages/desktop/scripts/verify-macos-release.sh "$version"
+          (cd release-assets && sha256sum "${assets[@]}" > SHA256SUMS.txt)
           for asset in "zcode_${version}_pull.tar" "ViviCode-$version-win-x64.exe" SHA256SUMS.txt; do
             gh release upload "$tag" "release-assets/$asset" --clobber
           done
