@@ -106,15 +106,14 @@ jobs:
         run: |
           set -euo pipefail
           npm install --global pnpm@10.33.2
-          if [[ "$RUNNER_OS" != Windows ]]; then
-            pnpm install --frozen-lockfile
-          else
-            # Avoid parallel hoisted-package renames colliding on the Windows workspace.
-            if ! pnpm install --frozen-lockfile --child-concurrency=1 --network-concurrency=8 --package-import-method=copy; then
-              rm -rf node_modules
-              pnpm install --frozen-lockfile --child-concurrency=1 --network-concurrency=4 --package-import-method=copy
+          # pnpm hoisting can race on native optional dependencies on both platforms.
+          for concurrency in 8 4 1; do
+            if pnpm install --frozen-lockfile --child-concurrency=1 --network-concurrency="$concurrency" --package-import-method=copy; then
+              exit 0
             fi
-          fi
+            rm -rf node_modules
+          done
+          exit 1
       - name: Check desktop source
         if: matrix.platform == 'mac' && matrix.arch == 'arm64'
         run: |
