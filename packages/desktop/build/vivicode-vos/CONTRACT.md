@@ -26,3 +26,8 @@ Local Bots and local @ skills require no host. Saved hosts contribute app-specif
 skills to the local agent catalog. A skill references only the selected saved
 host and account. Removing a host revokes access even in an existing chat.
 Host diagnostics and mapped reads require confirmation. Restarting an app or P2P session and reconciling exposed paths require a separate native confirmation with the host, account and target. The CLI never receives a VOS account password or platform token.
+
+## Independent ports
+Require a verified VOS account on creation. SSH cannot replace it. Use only the configured HTTPS origin (1180 or its external mapping) for VOS login, models, ASR, apps and management. SSH (22) and HTTP diagnostics (1182) are optional, explicit checks. Never send credentials to the HTTP diagnostic endpoint. SSH checks use one chosen account, a verified server fingerprint and a one-use password or private key. Authentication failures must not change the HTTPS connection.
+
+An authenticated SSH session may be kept in Main for 15 minutes. @SSH targets that connection only. Each operation requires native approval of its exact command and destination. Restrict operations to typed diagnostics, service/container lifecycle and bounded CPU or memory changes. Never accept arbitrary shell input. On edit, removal, disconnect, expiry or quit, invalidate the session. Do not use the VOS web account for SSH.

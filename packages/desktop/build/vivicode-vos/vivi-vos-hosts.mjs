@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+import { checkHttp, checkSsh, connectionOptions, sshSessions } from './vivi-vos-ports.mjs';
 import { app, BrowserWindow, clipboard, dialog, net, shell, ipcMain, safeStorage, session } from 'electron';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -33,6 +35,19 @@ async function approveSkill(host, id, operation) {
 }
 
 let agentSkills;
+const ssh = sshSessions(refreshSkills);
+app.once('before-quit', () => ssh.close());
+async function approveSsh(host, command) {
+  const zh = app.getLocale().startsWith('zh');
+  const { sshUser, sshPort } = connectionOptions(host);
+  const choice = await dialog.showMessageBox({
+    type: 'warning',
+    message: zh ? '允许 Agent 执行以下 SSH 命令并读取输出？' : 'Allow the agent to run this SSH command and read its output?',
+    detail: [host.name, sshUser + '@' + new URL(host.origin).hostname + ':' + sshPort, command].join('\n'),
+    buttons: zh ? ['取消','执行一次'] : ['Cancel','Run once'], defaultId: 0, cancelId: 0,
+  });
+  return choice.response === 1;
+}
 function refreshSkills() {
   void agentSkills?.refresh().catch(() => console.warn('Could not refresh local VOS skills'));
 }
@@ -41,7 +56,7 @@ async function setupSkills() {
   const reimbursement = app.isPackaged ? path.join(moduleDir, 'reimbursement')
     : path.resolve(moduleDir, '../../../../ictrek.app/runtime/skills/reimbursement');
   agentSkills = await startAgentSkills({
-    root, reimbursement, hosts: loadHosts,
+    root, reimbursement, hosts: loadHosts, ssh, approveSsh,
     async call(host, route, options) {
       return client(host, route, { ...options, token: await platformToken(host) });
     },
@@ -79,7 +94,10 @@ function changeHosts(change) {
 }
 
 function publicHosts(hosts) {
-  return hosts.map(({ id, name, origin, username, pin }) => ({ id, name, origin, username, pin }));
+  return hosts.map(host => {
+    const { id, name, origin, username, pin } = host;
+    return { id, name, origin, username, pin, sshConnected: ssh.has(id), ...connectionOptions(host) };
+  });
 }
 
 function configureCertificates(partition, host) {
@@ -205,13 +223,13 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
   const hosts = await loadHosts();
   if (command === 'list') return publicHosts(hosts);
   if (command === 'save') {
-    const origin = vosOrigin(data.origin);
+    const origin = vosOrigin(data.origin, data.webPort);
     const name = String(data.name || new URL(origin).hostname).trim().slice(0, 100);
     const username = String(data.username ?? '').trim().slice(0, 200);
     const pin = String(data.pin ?? '').replace(/[:\s]/g, '').toLowerCase();
     if (pin && !/^[0-9a-f]{64}$/.test(pin)) throw new Error('Enter a SHA-256 certificate fingerprint.');
     const password = String(data.password ?? '');
-    if (password.length > 1024 || (password && !username)) throw new Error('Enter valid VOS credentials.');
+    if (password.length > 1024 || !username) throw new Error('Enter valid VOS credentials.');
     if (password && !safeStorage.isEncryptionAvailable()) throw new Error('The operating-system credential store is unavailable.');
     let previous;
     let updated;
@@ -220,18 +238,19 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
       const existing = items.find((host) => host.origin === origin && host.username === username);
       previous = existing;
       updated = {
+        ...connectionOptions({ ...existing, ...data }),
         id: existing?.id || randomUUID(), name, origin, username, pin: pin || existing?.pin || '',
         password: password ? safeStorage.encryptString(password).toString('base64') : existing?.password,
       };
       if (existing?.pin && existing.pin !== updated.pin && existing.password && !password) {
         throw new Error('VOS_PIN_REENTER_PASSWORD');
       }
+      if (!updated.password) throw new Error('VOS_LOGIN_REQUIRED');
       updated.pin = await verifyHost(updated);
       const validation = session.fromPartition('vivi-validation-' + randomUUID(), { cache: false });
       configureCertificates(validation, updated);
       try {
-        if (updated.password) fresh = await login(updated, validation);
-        else await vosRequest(validation.fetch.bind(validation), origin, '/ping', { expectJson: false });
+        fresh = await login(updated, validation);
       } finally {
         await validation.closeAllConnections();
         await validation.clearStorageData();
@@ -244,6 +263,7 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
       await old.closeAllConnections();
       await old.clearStorageData();
     }
+    ssh.disconnect(updated.id);
     contexts.delete(updated.id);
     if (fresh) contexts.set(updated.id, fresh);
     hostSession(updated);
@@ -252,7 +272,39 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
   }
   const host = hosts.find((item) => item.id === data.id);
   if (!host) throw new Error('VOS host was removed.');
+  if (command === 'debug-ping') return checkHttp(host);
+  if (command === 'check-ssh') {
+    const { sshUser, sshPort } = connectionOptions(host);
+    const zh = app.getLocale().startsWith('zh');
+    const password = String(data.password || '');
+    let credential;
+    if (data.key === true) {
+      const pick = await dialog.showOpenDialog(manager, {
+        title: zh ? '选择 SSH 私钥' : 'Select SSH private key', properties: ['openFile'],
+      });
+      if (pick.canceled) return false;
+      if ((await fs.stat(pick.filePaths[0])).size > 65536) throw new Error('Invalid SSH key');
+      credential = { privateKey: await fs.readFile(pick.filePaths[0]), passphrase: password || undefined };
+    } else {
+      if (!password) throw new Error(zh ? '请填写 SSH 密码' : 'Enter an SSH password');
+      credential = { password };
+    }
+    const { Client } = createRequire(path.join(app.getAppPath(), 'package.json'))('ssh2');
+    return checkSsh(Client, host, credential, async fingerprint => {
+      const choice = await dialog.showMessageBox(manager, {
+        type: 'warning', message: zh ? '请向管理员核对 SSH 主机指纹' : 'Verify the SSH host fingerprint with your administrator',
+        detail: sshUser + '@' + new URL(host.origin).hostname + ':' + sshPort + '\n' + fingerprint,
+        buttons: zh ? ['取消','核对无误并连接'] : ['Cancel','Verify and connect'], defaultId: 0, cancelId: 0,
+      });
+      return choice.response === 1;
+    }, client => ssh.connect(host.id, client));
+  }
+  if (command === 'disconnect-ssh') {
+    ssh.disconnect(host.id);
+    return publicHosts(hosts);
+  }
   if (command === 'delete') {
+    ssh.disconnect(host.id);
     for (const [key, win] of instances) if (key.startsWith(host.id + ':')) win.close();
     contexts.delete(host.id);
     await hostSession(host).clearStorageData();

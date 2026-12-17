@@ -11,6 +11,11 @@ for (const [id, en, zh] of [
   ['title', 'VOS hosts', 'VOS 主机'], ['add-title', 'Add or update a host', '添加或更新主机'],
   ['address-label', 'IP address or HTTPS URL', 'IP 地址或 HTTPS URL'], ['name-label', 'Name', '名称'],
   ['user-label', 'VOS username', 'VOS 用户名'], ['password-label', 'VOS password', 'VOS 密码'],
+  ['web-label', 'HTTPS port for VOS and models', 'VOS 网页与模型端口（HTTPS）'],
+  ['port-help','Use 1180 or its external mapping. SSH and internal HTTP are optional.', '默认 1180，远程填映射到 1180 的外部端口。无需开放 SSH 或内部 HTTP。'],
+  ['ports-label','Optional diagnostics', '可选诊断端口'],
+  ['ssh-label','SSH port','SSH 端口'], ['ssh-user-label','SSH user','SSH 账号'],
+  ['debug-label','Internal HTTP port','内部 HTTP 调试端口'],
   ['tls-label', 'Custom VOS certificate', '自定义 VOS 证书'], ['pin-label', 'Certificate SHA-256 fingerprint', '证书 SHA-256 指纹'],
   ['save-button', 'Connect', '连接'], ['hosts-title', 'Connected hosts', '已配置的主机'],
   ['filter-label', 'Find a host, app, or model', '查找主机、应用或模型'],
@@ -25,6 +30,9 @@ const request = (command, payload) => window.viviVos.request(command, payload);
 function friendlyError(error) {
   const message = String(error.message).replace(/^Error invoking remote method .*?: Error: /, '');
   if (message.includes('VOS_TRUST_CANCELLED')) return t('Connection cancelled. Nothing was saved.', '已取消连接，未保存更改。');
+  if (message.includes('VOS_LOGIN_REQUIRED')) return t('Enter your VOS password.', '请填写 VOS 密码。');
+  if (message.includes('VOS_PORT_INVALID')) return t('Use a port between 1 and 65535.', '端口范围为 1 到 65535。');
+  if (message.includes('VOS_SSH_FAILED')) return t('SSH unavailable or cancelled. Check the port, account and key.', 'SSH 未连接或已取消，请核对端口、账号和凭据。');
   if (message.includes('VOS_PIN_REENTER_PASSWORD')) return t('Re-enter the password after changing the fingerprint.', '更新指纹后，请重新输入密码。');
   if (/VOS_PIN_MISMATCH|ERR_INSECURE_RESPONSE|ERR_CERT_INVALID/.test(message)) {
     return t('Certificate mismatch. Verify the new fingerprint with your administrator before editing this host.',
@@ -194,6 +202,31 @@ async function openStore(host) {
   await search();
 }
 
+function checks(host) {
+  const secret = element('input');
+  secret.type = 'password';
+  secret.autocomplete = 'off';
+  secret.placeholder = t('SSH password or key passphrase', 'SSH 密码或私钥口令');
+  const run = async key => {
+    const password = secret.value;
+    secret.value = '';
+    const ok = await request('check-ssh', { id: host.id, key, password });
+    hosts = await request('list');
+    render();
+    byId('operation-status').textContent = ok ? t('Connected for 15 minutes. Type @SSH in chat.', '已连接 15 分钟，可在当前对话输入 @SSH。') : t('Cancelled', '已取消');
+  };
+  const buttons = element('div', undefined, 'actions');
+  buttons.append(action(t('Connect with password','密码连接 SSH'), () => run(false)),
+    action(t('Choose SSH key','选择 SSH 私钥'), () => run(true)),
+    action('HTTP ' + host.debugPort + ' /ping', async () => {
+      const result = await request('debug-ping', { id: host.id });
+      byId('operation-status').textContent = result ? 'HTTP ' + result : t('Internal HTTP unreachable', '内部 HTTP 不可达');
+    }));
+  showOperation(host.sshUser + '@' + new URL(host.origin).hostname + ':' + host.sshPort,
+    element('p', t('Connect for 15 minutes. Approve each command individually. SSH credentials are not saved.', 'SSH 连接保留 15 分钟，每条命令需单独确认。不保存 SSH 密码或私钥。')), secret, buttons);
+  operationPanel.addEventListener('close', () => { secret.value = ''; }, {once:true});
+}
+
 function render() {
   const query = filter.value.trim().replace(/^@/, '').toLowerCase();
   const matches = (...values) => values.some((value) => String(value || '').toLowerCase().includes(query));
@@ -205,7 +238,7 @@ function render() {
     const models = (current?.models || []).filter((model) => whole || matches(modelName(model), model.qualified, model.id, model.kind));
     if (!whole && apps.length === 0 && models.length === 0) continue;
     const section = element('article', undefined, 'host');
-    section.append(element('h3', host.name + ' · ' + host.origin));
+    section.append(element('h3', [host.name, host.origin, host.username].filter(Boolean).join(' · ')));
     section.append(element('p', current?.error || (current?.online
       ? (current.signedIn ? t('Connected', '已连接') : t('Online · sign in to read apps', '在线 · 登录后可读取应用'))
       : t('Checking…', '检查中…'))));
@@ -213,8 +246,12 @@ function render() {
     buttons.append(
       action(t('Open VOS', '打开 VOS'), () => request('portal', { id: host.id })),
       action(t('Refresh', '刷新'), () => refresh(host)),
+      action(t('Check ports', '检查端口'), () => checks(host)),
       action(t('Edit', '编辑'), () => {
-        for (const key of ['origin', 'name', 'username', 'pin']) form.elements[key].value = host[key] || '';
+        for (const key of ['origin', 'name', 'username', 'pin', 'sshUser', 'sshPort', 'debugPort']) form.elements[key].value = host[key] || '';
+        form.elements.password.required = false;
+        form.elements.webPort.value = new URL(host.origin).port || '443';
+        form.elements.webPort.readOnly = true;
         form.elements.origin.readOnly = true;
         form.elements.username.readOnly = true;
         byId('cancel-edit').hidden = false;
@@ -228,6 +265,10 @@ function render() {
         render();
       }),
     );
+    if (host.sshConnected) buttons.append(action(t('Disconnect SSH','断开 SSH'), async () => {
+      hosts = await request('disconnect-ssh', {id:host.id});
+      render();
+    }));
     if (current?.signedIn) {
       buttons.append(
         action(t('App Store', '应用商店'), () => openStore(host)),
@@ -272,11 +313,17 @@ function render() {
 
 function resetForm() {
   form.reset();
+  form.elements.password.required = true;
+  form.elements.webPort.placeholder = '1180';
+  form.elements.webPort.readOnly = false;
   form.elements.origin.readOnly = false;
   form.elements.username.readOnly = false;
   byId('cancel-edit').hidden = true;
 }
 
+form.elements.origin.addEventListener('input', () => {
+  form.elements.webPort.placeholder = form.elements.origin.value.match(/:(\d+)\/?$/)?.[1] || '1180';
+});
 filter.addEventListener('input', render);
 byId('cancel-edit').textContent = t('Cancel edit', '取消编辑');
 byId('cancel-edit').addEventListener('click', resetForm);

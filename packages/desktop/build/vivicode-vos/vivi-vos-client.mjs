@@ -1,17 +1,19 @@
+import { port } from './vivi-vos-ports.mjs';
 import { createHash } from 'node:crypto';
 
 export const workspaceApp = 'com.ictrek.zcode';
 export const workspacePath = '/app/' + workspaceApp + '/';
 const callback = 'https://app.vos-platform.internal/callback';
 
-export function vosOrigin(input) {
+export function vosOrigin(input, webPort) {
   const address = String(input ?? '').trim();
   const supplied = address.includes('://');
   const url = new URL(supplied ? address : 'https://' + address);
   if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
     throw new Error('Enter a VOS IP address or HTTPS origin.');
   }
-  if (!supplied && !url.port) url.port = '1180';
+  const explicit = /:(\d+)\/?$/.exec(address)?.[1];
+  url.port = String(port(webPort, port(explicit, 1180)));
   return url.origin;
 }
 

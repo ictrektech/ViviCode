@@ -17,7 +17,16 @@ async function exercise() {
   const initial = credentials("initial");
   const digest = new X509Certificate(initial.cert).fingerprint256;
   const server = createServer(initial, (request, response) => {
-    assert.equal(request.url, "/ping");
+    if (request.url === "/v1000/user/login") {
+      assert.equal(request.method, "POST");
+      response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ data: { access_token: "fixture" } }));
+      return;
+    }
+    if (request.url !== "/ping") {
+      assert.equal(request.headers.authorization, "Bearer fixture");
+      response.writeHead(200, { "Content-Type": "application/json" }).end('{"data":[],"models":[]}');
+      return;
+    }
     assert.equal(request.headers.authorization, undefined);
     response.writeHead(200, { Connection: "close" }).end("OK");
   });
@@ -30,7 +39,9 @@ async function exercise() {
     await once(page, "did-finish-load");
     const request = (command, data = {}) =>
       page.executeJavaScript(`window.viviVos.request(${JSON.stringify(command)}, ${JSON.stringify(data)})`);
-    const host = { origin: "127.0.0.1:" + server.address().port };
+    const host = { origin: "127.0.0.1:" + server.address().port, username: "fixture", password: "fixture" };
+    await assert.rejects(request("save", {origin:host.origin}), /valid VOS credentials/);
+    await assert.rejects(request("save", {...host, password:""}), /VOS_LOGIN_REQUIRED/);
     let prompts = 0;
     dialog.showMessageBox = async (_, options) => {
       assert.ok(options.detail.includes(digest));

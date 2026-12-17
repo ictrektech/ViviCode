@@ -283,3 +283,9 @@ Chat, bot and speech recognition models show both the host and VOS username. Rem
 在桌面应用菜单或帮助菜单选择「检查更新」。ViviCode 从 GitHub 正式版读取签名清单，直连失败时经 ghfast.top、gh-proxy.com 依次重试。下载并校验后可打开安装包或查看文件。已有旧版没有此入口时，请先从 [GitHub Releases](https://github.com/ictrektech/ZCode/releases/latest) 安装新版。VOS 应用仍通过应用商店更新。
 
 Choose **Check for updates** in the app or Help menu. ViviCode checks signed GitHub releases, retries via ghfast.top then gh-proxy.com if needed, then offers to open or reveal the verified download. For older builds without this entry, install from GitHub Releases first. VOS updates stay in the App Store. See [desktop instructions](docs/desktop/vivicode-vos.md).
+
+### ViviCode 可选连接 / Optional connections
+
+「设置 → 通用 → VOS 主机与运维」中的网页端口默认为 1180。远程填写映射到 1180 的外部 HTTPS 端口，聊天、IM、语音和应用均走该入口。SSH 默认 22，内部 HTTP 默认 1182，均可单独修改或不开放。添加主机时必须验证 VOS 用户名和密码。SSH 账号和端口可留空。需要运维时连接 SSH，在对话中输入 @SSH，选择主机。查看系统负载、重启服务或调整容器 CPU 和内存限额前，请核对并逐次确认命令。可随时断开，15 分钟后自动断开。通过「检查端口」选择 SSH 密码或私钥，核对指纹后验证登录。SSH 凭据仅使用一次。HTTP 检查只访问 /ping。模型仍可通过原有供应商预设或自定义地址添加。
+
+In Settings → General → VOS hosts and operations, use HTTPS port 1180 or its external mapping for chat, IM models, voice and app access. SSH (22) and internal HTTP (1182) are optional and configurable separately. A verified VOS account is required to add a host. SSH user and port are optional. Connect SSH and choose @SSH in chat to inspect load, restart a service or adjust container CPU and memory limits. Review each command before approving. Disconnect manually or wait for expiry after 15 minutes. Use Check ports to verify a one-time SSH password or private key after checking the fingerprint. HTTP only checks /ping without credentials. Presets and custom providers remain available independently.

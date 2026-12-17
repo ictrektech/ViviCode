@@ -307,3 +307,68 @@ test("local skills need no VOS login and app mentions stay bound to the selected
   assert.equal((await fetch(url, { headers })).status, 403);
   await assert.rejects(read("SKILL.md"), { code: "ENOENT" });
 });
+
+test("mapped HTTPS is independent of SSH and credential-free internal HTTP", async t => {
+  const { checkHttp, checkSsh, connectionOptions } = await import("../../packages/desktop/build/vivicode-vos/vivi-vos-ports.mjs");
+  const { createServer } = await import("node:http");
+  const { EventEmitter } = await import("node:events");
+  assert.equal(vosOrigin("https://example.test"), "https://example.test:1180");
+  assert.equal(vosOrigin("example.test:8443"), "https://example.test:8443");
+  assert.equal(vosOrigin("example.test", "9443"), "https://example.test:9443");
+  assert.equal(vosOrigin("https://example.test:443"), "https://example.test");
+  assert.throws(() => vosOrigin("example.test", 0));
+  assert.deepEqual(connectionOptions({}), { sshUser:"ictrek", sshPort:22, debugPort:1182 });
+  const http = createServer((req,res) => {
+    assert.equal(req.url, "/ping");
+    assert.equal(req.headers.authorization, undefined);
+    assert.equal(req.headers.cookie, undefined);
+    res.end("pong");
+  });
+  await new Promise(resolve => http.listen(0, "127.0.0.1", resolve));
+  t.after(() => http.close());
+  const host = { origin: vosOrigin("127.0.0.1", "9443"), password:"encrypted", sshUser:"vivibit", sshPort:2200, debugPort:http.address().port };
+  assert.equal(await checkHttp(host), 200);
+  class Stub extends EventEmitter {
+    connect(options) {
+      assert.equal(options.port, 2200);
+      assert.equal(options.username, "vivibit");
+      assert.equal(options.password, undefined);
+      options.hostVerifier(Buffer.from("fixture"), accepted => this.emit(accepted ? "ready" : "error"));
+    }
+    end() { this.emit("close"); }
+  }
+  await assert.rejects(checkSsh(Stub, host, {}, async () => false));
+  assert.equal(await checkSsh(Stub, host, {}, async digest => digest.startsWith("SHA256:")), true);
+  assert.equal(host.origin, "https://127.0.0.1:9443");
+});
+
+test("SSH requires per-command consent and rejects stale, cross-host or invalid operations", async () => {
+  const { sshSessions, sshOperation } = await import("../../packages/desktop/build/vivicode-vos/vivi-vos-ports.mjs");
+  const { EventEmitter } = await import("node:events");
+  const connections = sshSessions(() => {});
+  const client = new EventEmitter();
+  client.destroy = () => client.emit("close");
+  const calls = [];
+  client.exec = (command, cb) => {
+    calls.push(command);
+    const stream = new EventEmitter();
+    stream.stderr = new EventEmitter();
+    stream.end = () => stream.emit("close", 0);
+    cb(null, stream);
+  };
+  connections.connect("a", client);
+  assert.equal(sshOperation("restart-service", "a;b"), null);
+  assert.equal(sshOperation("set-memory", "a", -1), null);
+  assert.equal(sshOperation("shell", "a"), null);
+  const command = sshOperation("set-cpus", "sample", 2);
+  assert.equal((await connections.run({id:"a"}, command, async () => false)).error, "cancelled");
+  assert.equal((await connections.run({id:"b"}, command, async () => true)).error, "ssh_disconnected");
+  assert.equal((await connections.run({id:"a"}, command, async () => true)).exitCode, 0);
+  const stale = await connections.run({id:"a"}, command, async () => {
+    connections.disconnect("a");
+    return true;
+  });
+  assert.equal(stale.error, "ssh_disconnected");
+  assert.deepEqual(calls, ["docker update --cpus 2 sample"]);
+  connections.close();
+});
