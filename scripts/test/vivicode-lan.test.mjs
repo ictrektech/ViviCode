@@ -155,3 +155,30 @@ test("Electron AbortError retries only when the read deadline elapsed", async (t
   }, origin, "/ping"));
   assert.equal(calls, 3);
 });
+
+test("auto tool replies retain the agent session only on the same host", async (t) => {
+  const hosts = ["a", "b"].map((letter) => ({ id: letter.repeat(36), password: "fixture" }));
+  const seen = [];
+  const relay = await startVosAsrBridge({
+    hosts: async () => hosts,
+    request: async (_host, path, options) => {
+      if (path.endsWith("/models")) return Response.json({ models: [{ id: "auto", kind: "chat" }] });
+      seen.push(options.headers["x-vscheduler-session-id"]);
+      return Response.json({ choices: [] });
+    },
+  });
+  t.after(relay.close);
+  for (const [host, session, role] of [[0, "one", "user"], [0, "one", "tool"], [1, "one", "user"], [0, "two", "user"]]) {
+    const url = relay.origin + "/_vivicode/scheduler/" + hosts[host].id + "/v1/chat/completions";
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { authorization: "Bearer " + relay.key, "x-session-id": session },
+      body: JSON.stringify({ model: "auto", messages: [{ role, content: "test" }] }),
+    });
+    assert.equal(response.status, 200);
+    await response.json();
+  }
+  assert.match(seen[0], /^[a-f0-9]{64}$/);
+  assert.equal(seen[0], seen[1]);
+  assert.equal(new Set(seen).size, 3);
+});

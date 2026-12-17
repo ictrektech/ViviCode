@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
@@ -114,6 +115,12 @@ export function createDesktopChatRoute(request) {
       return reply(404, { error: 'The model or protocol is unavailable on the selected VOS host.' });
     }
     const headers = { 'content-type': 'application/json' };
+    // Auto pins tool continuations to the backend chosen on the first request.
+    const session = req.headers['x-session-id'];
+    if (input.model === 'auto' && typeof session === 'string' && session.trim()) {
+      headers['x-vscheduler-session-id'] = createHash('sha256')
+        .update(JSON.stringify([host.id, session])).digest('hex');
+    }
     const anthropicVersion = req.headers['anthropic-version'];
     if (typeof anthropicVersion === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(anthropicVersion)) {
       headers['anthropic-version'] = anthropicVersion;

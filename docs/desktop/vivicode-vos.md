@@ -48,3 +48,5 @@ matching host’s gateway. The host reconciles the model ID before sending a
 request. ASR remains a separate microphone selection.
 
 The desktop manager retries a read once after a network change, connection reset or timeout. It does not automatically repeat login submissions, app operations or certificate failures. Refresh after connectivity returns.
+
+For `auto`, ViviCode maps the agent’s `X-Session-ID` to an opaque, host-specific `X-VScheduler-Session-ID` on the first request and all subsequent tool replies. V-Scheduler can then route a tool result back to the model that requested it. Separate hosts and conversations use different identifiers.
