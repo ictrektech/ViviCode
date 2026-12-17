@@ -139,3 +139,19 @@ test("a network handoff retries one read, never a login or certificate failure",
   }, origin, "/ping"));
   assert.equal(calls, 4);
 });
+
+test("Electron AbortError retries only when the read deadline elapsed", async (t) => {
+  const origin = vosOrigin("192.168.1.35");
+  let calls = 0;
+  t.mock.method(AbortSignal, "timeout", () => ++calls === 1 ? AbortSignal.abort() : new AbortController().signal);
+  const transport = async (_url, { signal }) => {
+    signal.throwIfAborted();
+    return Response.json({ code: 0 });
+  };
+  await vosRequest(transport, origin, "/ping");
+  assert.equal(calls, 2);
+  await assert.rejects(vosRequest(async () => {
+    throw new DOMException("cancelled", "AbortError");
+  }, origin, "/ping"));
+  assert.equal(calls, 3);
+});

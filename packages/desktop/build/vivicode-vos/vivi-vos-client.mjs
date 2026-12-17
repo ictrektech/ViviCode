@@ -27,18 +27,19 @@ export async function vosRequest(transport, origin, route, { token, json, form, 
   const headers = new Headers({ Accept: 'application/json' });
   if (token) headers.set('Authorization', 'Bearer ' + token);
   if (json !== undefined) headers.set('Content-Type', 'application/json');
-  const send = () => transport(url.href, {
+  const send = (signal) => transport(url.href, {
     method: json !== undefined || form ? 'POST' : 'GET',
     redirect: 'error',
     headers,
     body: form ?? (json === undefined ? undefined : JSON.stringify(json)),
-    signal: AbortSignal.timeout(12000),
+    signal,
   });
   // A network handoff can invalidate Electron's first read. Never replay a login or mutation.
-  const response = await send().catch((error) => {
-    if (json !== undefined || form || !(error.name === 'TimeoutError' ||
+  const deadline = AbortSignal.timeout(12000);
+  const response = await send(deadline).catch((error) => {
+    if (json !== undefined || form || !(deadline.aborted || error.name === 'TimeoutError' ||
         /net::ERR_(NETWORK_CHANGED|CONNECTION_RESET|TIMED_OUT)\b/.test(error.message))) throw error;
-    return send();
+    return send(AbortSignal.timeout(12000));
   });
   if (!response.ok) throw new Error('VOS HTTP ' + response.status);
   if (!expectJson) return true;
