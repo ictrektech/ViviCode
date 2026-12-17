@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu } from "electron";
+import { app, BrowserWindow, clipboard, dialog, Menu } from "electron";
 import {
   DesktopCommandIds,
   desktopMenuMessageIds,
@@ -81,6 +81,22 @@ function resolveMenuAccelerator(
     return overrideList.find((binding) => isValidShortcutBinding(binding)) ?? fallback;
   }
   return fallback;
+}
+
+async function copyPluginCreationPrompt(locale: Locale) {
+  const chinese = locale.startsWith("zh");
+  const { response } = await dialog.showMessageBox({
+    type: "info",
+    message: chinese ? "用 Plugin Creator 创建插件" : "Create a plugin with Plugin Creator",
+    detail: chinese
+      ? "在工作区说明插件要做什么。Plugin Creator 会生成源码和本地测试市场，再指导你从插件设置中安装并试用。"
+      : "Describe the plugin in a workspace. Plugin Creator generates its source and a local test marketplace, then guides installation and testing.",
+    buttons: chinese ? ["关闭", "复制提示词"] : ["Close", "Copy prompt"],
+    cancelId: 0,
+  });
+  if (response === 1) clipboard.writeText(chinese
+    ? "用 Plugin Creator 创建一个插件。插件需要实现："
+    : "Use Plugin Creator to create a plugin that does the following: ");
 }
 
 function buildApplicationMenuTemplate(options: {
@@ -260,6 +276,9 @@ function buildApplicationMenuTemplate(options: {
         ...(options.openVosHosts ? [{
           label: options.currentApplicationLocale.startsWith("zh") ? "VOS 主机…" : "VOS Hosts…",
           click: options.openVosHosts,
+        }, {
+          label: options.currentApplicationLocale.startsWith("zh") ? "创建插件…" : "Create Plugin…",
+          click: () => void copyPluginCreationPrompt(options.currentApplicationLocale),
         }] : []),
         ...(process.platform !== "darwin"
           ? [

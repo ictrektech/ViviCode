@@ -4,7 +4,7 @@ ViviCode is the desktop distribution of this fork for macOS and Windows. It has 
 
 Each production release starts with the existing VOS trigger tag. GitHub Actions builds the ARM and AMD VOS pull package from the registered service images and packages the macOS Apple Silicon, macOS Intel and Windows x64 desktop installers from the tagged source. All artifacts must pass validation before publication. The single GitHub release contains the pull package, desktop installers and SHA-256 checksums. It remains a draft until the stable VOS App Store accepts the matching version. A failed installation build or store publication does not expose a partial GitHub release.
 
-The desktop release uses a separate build identity and cannot receive the upstream ZCode automatic updater or forced upgrade gate. The official OAuth scheme is reserved for the upstream distribution. ViviCode uses the selected VOS workspace for account-bound platform capabilities.
+The desktop release uses a separate build identity and cannot receive the upstream ZCode automatic updater or forced upgrade gate. The existing ZCode OAuth callback scheme remains available for official providers. Native association follows the operating system’s selected handler if multiple editions are installed. ViviCode uses the selected VOS workspace for account-bound platform capabilities.
 
 ## VOS connection behavior
 
@@ -21,6 +21,10 @@ Release tag → desktop and VOS builds → draft with complete assets → stable
 Acceptance checks include matching installer and package version, original desktop update isolation, side-by-side app identity, and reopening a host without another password prompt. Test host discovery and workspace sign-in with two accounts to verify their sessions are isolated. Test a catalog ASR model with audio through the shared composer and verify the transcript returns to the original draft.
 
 ## Day-to-day controls
+
+**Help → Create Plugin** prepares a prompt for ZCode’s built-in Plugin Creator.
+Describe the plugin’s behavior in a workspace. Review the generated source and
+install it from the generated local test marketplace through plugin settings.
 
 Open **Help → VOS Hosts** and enter a LAN IP address or HTTPS origin. A bare IP uses port 1180. For a privately issued certificate, enter the SHA-256 fingerprint verified on the VOS host. Choose **Open workspace** for the host’s ZCode session. The main application keeps its existing local and third-party model configuration.
 
