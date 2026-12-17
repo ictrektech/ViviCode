@@ -265,6 +265,10 @@ edition of ZCode ship together from the same tag and source revision.
 See the [ViviCode guide](docs/desktop/vivicode-vos.md) for LAN hosts,
 V-Scheduler transcription, app management and local Computer Use.
 
+ViviCode 首次启动可直接进入本机工作区，无需 Z.AI 账号、API Key 或 VOS 主机。按 Esc 可跳过首次偏好设置。可在模型供应商设置中连接第三方模型。
+
+ViviCode opens the local workspace without a Z.AI account, API key or VOS host. Press Escape to skip first-run preferences. Use model provider settings to connect a third-party model.
+
 在 ViviCode 的「设置 → 通用」中打开「VOS 主机与运维」或「机器人管理」。
 首次连接使用自签名证书的主机时，先向管理员核对弹窗里的 SHA-256 指纹，再点「信任并连接」。
 指纹变化时会阻止连接。核实新证书后，编辑主机、更新指纹并重新输入密码。

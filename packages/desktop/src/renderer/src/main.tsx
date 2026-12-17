@@ -22,6 +22,7 @@ import "@zcode/ui/styles.css";
 import { connectViaMessagePort, createMessagePortServiceConnection } from "@zcode/client";
 import {
   InternalChannels,
+  ZCODE_PRODUCT_FLAVOR,
   DesktopCommandIds,
   databaseStartupStateSchema,
   type DatabaseStartupControl,
@@ -379,6 +380,7 @@ function initializeBusinessRoot(port: MessagePort): void {
           services={services}
           platform={desktopPlatform}
           isDesktop
+          optionalOfficialLogin={ZCODE_PRODUCT_FLAVOR === "vivicode"}
           assistantCodeCommentCardsEnabled
           isMacDesktop={isMacDesktop}
           isWindowsDesktop={isWindowsDesktop}

@@ -14,3 +14,10 @@ verification and a newly entered password. Remote content cannot approve trust.
 
 ## Desktop updates
 Check for Updates reads the latest public ictrektech/ZCode release's ViviCode-update.json without credentials. Verify the signed payload against the pinned release public key before comparing numeric VOS revisions or selecting an installer. Retry network failures via ghfast.top then gh-proxy.com, validate SHA-256 before revealing the download, and never launch an installer automatically. Preview and upstream update channels remain separate.
+
+## Local desktop startup
+ViviCode uses Root's optional official login mode. An empty profile with no Z.AI
+account, API key, VOS host or model must reach the workspace. Losing an official
+session must leave the workspace accessible. Provider requests open model
+settings. VOS hosts still require independent authentication. Other desktop
+distributions keep their existing startup policy.
