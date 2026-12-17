@@ -4239,7 +4239,7 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
                 dataRoot: getZCodeDataRootDir(),
                 release: resolvePreinstalledToolsRelease({
                   runtimeEnv: resolveZCodeRuntimeEnv(process.env),
-                  productFlavor: ZCODE_PRODUCT_FLAVOR,
+                  productFlavor: ZCODE_PRODUCT_FLAVOR === "preview" ? "preview" : "production",
                 }),
               }),
               onAppControlServiceCreated: (handle) => {

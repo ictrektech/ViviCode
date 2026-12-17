@@ -369,11 +369,11 @@ export async function synchronizeSchedulerModels(
 
 const managedHostUrl = /^http:\/\/127\.0\.0\.1:\d+\/_vivicode\/scheduler\/([0-9a-f-]{36})\/v1$/u;
 
-function managedHostId(url: string | undefined): string | undefined {
+function managedHostId(url: string | null | undefined): string | undefined {
   return url ? managedHostUrl.exec(url)?.[1] : undefined;
 }
 
-function isHostProvider(url: string | undefined, hostId: string): boolean {
+function isHostProvider(url: string | null | undefined, hostId: string): boolean {
   return managedHostId(url) === hostId;
 }
 

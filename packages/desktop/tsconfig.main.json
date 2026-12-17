@@ -4,11 +4,12 @@
     "noEmit": true,
     "paths": { "@desktop/*": ["./src/*"] },
     "outDir": "out/main",
-    "rootDir": "src",
+    "rootDir": ".",
     "lib": ["es2025", "dom"],
     "types": ["node", "electron"]
   },
   "include": [
+    "build/vivicode-vos/contract.ts",
     "src/main",
     "src/shared",
     "src/scheduler",

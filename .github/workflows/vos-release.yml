@@ -67,7 +67,6 @@ jobs:
   desktop:
     name: ViviCode ${{ matrix.platform }} ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
-    environment: vivicode-build
     strategy:
       fail-fast: false
       matrix:
@@ -123,35 +122,18 @@ jobs:
           pnpm architecture:check --changed
           pnpm typecheck
           pnpm lint
-      - name: Bundle and verify Windows installer
-        if: matrix.platform == 'win'
+      - name: Bundle and verify desktop installer
         shell: bash
         env:
           TARGET_OS: ${{ matrix.platform }}
           TARGET_ARCH: ${{ matrix.arch }}
         run: pnpm bundle:desktop -- --os "$TARGET_OS" --arch "$TARGET_ARCH"
-      - name: Sign macOS installer with Developer ID
-        if: matrix.platform == 'mac'
-        env:
-          TARGET_ARCH: ${{ matrix.arch }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.VIVICODE_MAC_SIGNING_IDENTITY }}
-          VIVICODE_MAC_P12: ${{ secrets.VIVICODE_MAC_P12 }}
-          VIVICODE_MAC_P12_PASSWORD: ${{ secrets.VIVICODE_MAC_P12_PASSWORD }}
-        run: bash packages/desktop/scripts/release-macos.sh sign
-      - name: Notarize macOS installer and staple tickets
-        if: matrix.platform == 'mac'
-        env:
-          TARGET_ARCH: ${{ matrix.arch }}
-          VIVICODE_APPLE_KEY: ${{ secrets.VIVICODE_APPLE_KEY }}
-          VIVICODE_APPLE_KEY_ID: ${{ secrets.VIVICODE_APPLE_KEY_ID }}
-          VIVICODE_APPLE_ISSUER: ${{ secrets.VIVICODE_APPLE_ISSUER }}
-        run: bash packages/desktop/scripts/release-macos.sh notarize
       - uses: actions/upload-artifact@v6
         with:
           name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
+          compression-level: 0
           if-no-files-found: error
           path: |
-            packages/desktop/dist/ViviCode-*.dmg
             packages/desktop/dist/ViviCode-*.zip
             packages/desktop/dist/ViviCode-*.exe
 
@@ -170,7 +152,14 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           path: release-assets
-          merge-multiple: true
+          name: vos-package
+      - uses: actions/download-artifact@v7
+        with:
+          name: desktop-win-x64
+          path: release-assets
+      - name: Require signed Mac assets from this release
+        timeout-minutes: 180
+        run: bash packages/desktop/scripts/verify-macos-release.sh
       - name: Validate matched artifacts and stage a draft
         id: release
         shell: bash
@@ -213,7 +202,7 @@ jobs:
             } > release-notes.md
             gh release create "$tag" --verify-tag --draft --title "ViviCode and ZCode $version" --notes-file release-notes.md
           fi
-          for asset in "${assets[@]}" SHA256SUMS.txt; do
+          for asset in "zcode_${version}_pull.tar" "ViviCode-$version-win-x64.exe" SHA256SUMS.txt; do
             gh release upload "$tag" "release-assets/$asset" --clobber
           done
       - name: Connect to VOS App Store
