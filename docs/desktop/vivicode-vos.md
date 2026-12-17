@@ -1,0 +1,31 @@
+# ViviCode desktop and ZCode for VOS
+
+ViviCode is the desktop distribution of this fork for macOS and Windows. It has its own application ID, data root and release channel. Its installer version is the full VOS package version, including the `-vos.NN` suffix. A GitHub Actions candidate run can build and check desktop installers from main without publishing.
+
+Each production release starts with the existing VOS trigger tag. GitHub Actions builds the ARM and AMD VOS pull package from the registered service images and packages the macOS Apple Silicon, macOS Intel and Windows x64 desktop installers from the tagged source. All artifacts must pass validation before publication. The single GitHub release contains the pull package, desktop installers and SHA-256 checksums. It remains a draft until the stable VOS App Store accepts the matching version. A failed installation build or store publication does not expose a partial GitHub release.
+
+The desktop release uses a separate build identity and cannot receive the upstream ZCode automatic updater or forced upgrade gate. The official OAuth scheme is reserved for the upstream distribution. ViviCode uses the selected VOS workspace for account-bound platform capabilities.
+
+## VOS connection behavior
+
+A saved host is scoped to its VOS origin and account. The desktop Main process owns the connection and OS-encrypted credentials. A VOS workspace can receive only its own short-lived, app-scoped OAuth token. Selecting a different saved host creates a distinct browser partition. Closing the manager does not delete the saved hosts or change remote data.
+
+A remote workspace uses the ZCode installed on that VOS host. Its existing model, voice, knowledge base, plugins, IM, and diagnostics use that host and VOS account. The local and remote workspaces keep separate session ownership.
+
+```text
+Host setup → desktop Main verifies HTTPS and account → saved host
+Saved host → account browser partition → app-scoped OAuth → VOS ZCode runtime
+Release tag → desktop and VOS builds → draft with complete assets → stable VOS store → public release
+```
+
+Acceptance checks include matching installer and package version, original desktop update isolation, side-by-side app identity, and reopening a host without another password prompt. Test host discovery and workspace sign-in with two accounts to verify their sessions are isolated. Test a catalog ASR model with audio through the shared composer and verify the transcript returns to the original draft.
+
+## Day-to-day controls
+
+Open **Help → VOS Hosts** and enter a LAN IP address or HTTPS origin. A bare IP uses port 1180. For a privately issued certificate, enter the SHA-256 fingerprint verified on the VOS host. Choose **Open workspace** for the host’s ZCode session. The main application keeps its existing local and third-party model configuration.
+
+The microphone’s model picker lists authorized V-Scheduler ASR models with their host name. Select one to use the host’s LAN inference API from your local composer. Choose **Automatic** to use the existing desktop voice service. The audio goes only to the chosen host. A deleted host or unavailable model returns an error.
+
+The hosts panel’s **Inspect** action reads the app lifecycle and workflow state. Use the selected host’s **Model connections → VOS operations** for account-scoped diagnostic logs and repair proposals. **App Store** searches the host’s default catalog and can submit installation or upgrade with user confirmation. Uninstall preserves data. All write operations use the current VOS permissions and async task status.
+
+The local Computer Use adapter uses the pinned MIT-licensed `@trycua/cua-driver` through the existing `node_repl` permission and call ledger. Enable the Computer Use plugin in a local workspace and grant the relevant OS permissions. The packaged driver supports observing windows and supported UI actions. The open-source driver does not implement semantic text selection, generic accessibility actions or clipboard paste. The adapter and native dependency staging are based on [ZCode-CE source](https://github.com/Zcode-CE/Zcode-CE/tree/ad1540e5b606f2371731a9f30b75599cc63a2e29/packages/zcode-cua), under Apache-2.0.

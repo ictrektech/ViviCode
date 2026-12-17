@@ -1,18 +1,20 @@
-name: Release zcode for VOS
+name: Release ViviCode and ZCode for VOS
 
 on:
   push:
     tags: ['vos-zcode-v*']
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: zcode-vos-release
+  group: zcode-paired-release-${{ github.ref_type }}
   cancel-in-progress: false
 
 jobs:
-  release:
+  vos-package:
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -50,40 +52,155 @@ jobs:
         run: bash ictrek.app/scripts/appstore_tunnel.sh open
       - name: Build and validate pull package
         run: ./ictrek.app/scripts/package.sh
-      - name: Publish GitHub release
+      - name: Upload VOS package
+        uses: actions/upload-artifact@v6
+        with:
+          name: vos-package
+          path: ictrek.app/dist/zcode_*_pull.tar
+          if-no-files-found: error
+      - name: Close VOS App Store connection
+        if: always()
         env:
-          GH_TOKEN: ${{ github.token }}
+          APPSTORE_IP: ${{ secrets.APPSTORE_IP }}
+        run: bash ictrek.app/scripts/appstore_tunnel.sh close
+
+  desktop:
+    name: ViviCode ${{ matrix.platform }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-15, platform: mac, arch: arm64}
+          - {runner: macos-15-intel, platform: mac, arch: x64}
+          - {runner: windows-2022, platform: win, arch: x64}
+    env:
+      ZCODE_ENV: production
+      ZCODE_DESKTOP_DISTRIBUTION: vivicode
+      ELECTRON_MIRROR: https://github.com/electron/electron/releases/download/
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.14.0'
+      - name: Select version and check runner
+        shell: bash
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
-          tag="v$PACKAGE_VERSION"
-          artifact="ictrek.app/dist/zcode_${PACKAGE_VERSION}_pull.tar"
+          test "$(node -p process.arch)" = "$TARGET_ARCH"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="${GITHUB_REF_NAME#vos-zcode-v}"
+            test "$version" = "$(cat ictrek.app/VERSION)"
+          else
+            version="$(bash ictrek.app/scripts/update_version.sh --dry-run)"
+          fi
+          echo "PACKAGE_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Install dependencies
+        run: |
+          npm install --global pnpm@10.33.2
+          pnpm install --frozen-lockfile
+      - name: Check desktop source
+        if: matrix.platform == 'mac' && matrix.arch == 'arm64'
+        run: |
+          node --test scripts/test/vivicode-lan.test.mjs
+          pnpm architecture:check --changed
+          pnpm typecheck
+          pnpm lint
+      - name: Bundle and verify desktop installer
+        shell: bash
+        env:
+          TARGET_OS: ${{ matrix.platform }}
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: pnpm bundle:desktop -- --os "$TARGET_OS" --arch "$TARGET_ARCH"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
+          if-no-files-found: error
+          path: |
+            packages/desktop/dist/ViviCode-*.dmg
+            packages/desktop/dist/ViviCode-*.zip
+            packages/desktop/dist/ViviCode-*.exe
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [vos-package, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v7
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Validate matched artifacts and stage a draft
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#vos-zcode-v}"
+          tag="v$version"
+          test "$version" = "$(cat ictrek.app/VERSION)"
+          assets=("zcode_${version}_pull.tar"
+                  "ViviCode-$version-mac-arm64.dmg" "ViviCode-$version-mac-arm64.zip"
+                  "ViviCode-$version-mac-x64.dmg" "ViviCode-$version-mac-x64.zip"
+                  "ViviCode-$version-win-x64.exe")
+          (cd release-assets && sha256sum "${assets[@]}" > SHA256SUMS.txt)
+          echo "PACKAGE_VERSION=$version" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
           if git rev-parse --verify -q "refs/tags/$tag" >/dev/null; then
-            [[ "$(git rev-list -n 1 "$tag")" == "$GITHUB_SHA" ]]
+            test "$(git rev-list -n 1 "$tag")" = "$GITHUB_SHA"
           else
             git tag "$tag" "$GITHUB_SHA"
             git push origin "refs/tags/$tag"
           fi
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$artifact" --clobber
-            exit
-          fi
-          export tag
-          previous="$(gh release list --limit 100 --json tagName --jq '[.[].tagName | select(. != env.tag and test("^v[0-9]+\\.[0-9]+\\.[0-9]+-vos\\.[0-9]+$"))][0] // ""')"
-          if [[ -n "$previous" ]]; then
-            {
-              echo "Changes since $previous:"
-              git log --no-merges --pretty='- %s (%h)' "$previous..$GITHUB_SHA"
-            } > release-notes.md
+          if gh release view "$tag" --json isDraft > "$RUNNER_TEMP/paired-release.json" 2>/dev/null; then
+            if jq -e '.isDraft == false' "$RUNNER_TEMP/paired-release.json" >/dev/null; then
+              gh release download "$tag" --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP"
+              cmp release-assets/SHA256SUMS.txt "$RUNNER_TEMP/SHA256SUMS.txt"
+              echo "already_published=true" >> "$GITHUB_OUTPUT"
+              exit
+            fi
           else
-            echo 'Initial VOS package release.' > release-notes.md
+            previous="$(gh release list --exclude-drafts --limit 100 --json tagName --jq '[.[].tagName | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+-vos\\.[0-9]+$"))][0] // ""')"
+            {
+              echo "ViviCode desktop and ZCode for VOS $version"
+              echo
+              echo "macOS and Windows installers are currently unsigned distribution builds."
+              if [[ -n "$previous" ]]; then
+                echo
+                echo "Changes since $previous:"
+                git log --no-merges --pretty='- %s (%h)' "$previous..$GITHUB_SHA"
+              fi
+            } > release-notes.md
+            gh release create "$tag" --verify-tag --draft --title "ViviCode and ZCode $version" --notes-file release-notes.md
           fi
-          gh release create "$tag" "$artifact" --verify-tag --latest --title "$tag" --notes-file release-notes.md
-      - name: Publish to the stable VOS channel
+          for asset in "${assets[@]}" SHA256SUMS.txt; do
+            gh release upload "$tag" "release-assets/$asset" --clobber
+          done
+      - name: Connect to VOS App Store
+        if: steps.release.outputs.already_published != 'true'
+        env:
+          APPSTORE_IP: ${{ secrets.APPSTORE_IP }}
+          APPSTORE_TOKEN: ${{ secrets.APPSTORE_TOKEN }}
+        run: bash ictrek.app/scripts/appstore_tunnel.sh open
+      - name: Publish paired release
+        if: steps.release.outputs.already_published != 'true'
         run: |
           set -euo pipefail
-          curl -fsS --max-time 300 -F "package=@ictrek.app/dist/zcode_${PACKAGE_VERSION}_pull.tar" \
+          curl -fsS --max-time 300 -F "package=@release-assets/zcode_${PACKAGE_VERSION}_pull.tar" \
             -F force=true -F channel=stable http://127.0.0.1:18899/api/appstore/apps |
             python3 -c 'import json,sys; p=json.load(sys.stdin); d=p.get("data") or {}; sys.exit(0 if p.get("code")==0 and d.get("channel")=="stable" and d.get("version")==sys.argv[1] else "VOS App Store did not confirm the stable release")' "$PACKAGE_VERSION"
+          gh release edit "$RELEASE_TAG" --draft=false --latest
       - name: Close VOS App Store connection
         if: always()
         env:

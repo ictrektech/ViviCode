@@ -83,8 +83,18 @@ export function collectBuildMetadata() {
   const rootPackageJson = readJson(resolve(workspaceDir, "package.json"));
   const desktopPackageJson = readJson(resolve(desktopDir, "package.json"));
 
+  let appVersion = normalizeVersion(rootPackageJson.version);
+  if (process.env.ZCODE_DESKTOP_DISTRIBUTION === "vivicode") {
+    const release = process.env.PACKAGE_VERSION?.trim() || "";
+    const baseVersion = appVersion + "-vos.";
+    if (!release.startsWith(baseVersion) || !/^(0[1-9]|[1-9][0-9])$/.test(release.slice(baseVersion.length))) {
+      throw new Error("ViviCode PACKAGE_VERSION must be the matching X.Y.Z-vos.NN release version");
+    }
+    appVersion = release;
+  }
+
   return {
-    appVersion: normalizeVersion(rootPackageJson.version),
+    appVersion,
     minCompatibleVersion: normalizeVersion(
       rootPackageJson.zcodeCompatibility?.minCompatibleVersion ?? rootPackageJson.version,
     ),

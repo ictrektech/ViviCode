@@ -85,6 +85,7 @@ function resolveMenuAccelerator(
 
 function buildApplicationMenuTemplate(options: {
   currentApplicationLocale: Locale;
+  openVosHosts?: (() => void) | undefined;
   zcodeEndpointSelection?: "production" | "test" | "custom";
   executeDesktopCommand: (
     command: DesktopCommandId,
@@ -256,6 +257,10 @@ function buildApplicationMenuTemplate(options: {
     {
       label: getLabel(desktopMenuMessageIds.help),
       submenu: [
+        ...(options.openVosHosts ? [{
+          label: options.currentApplicationLocale.startsWith("zh") ? "VOS 主机…" : "VOS Hosts…",
+          click: options.openVosHosts,
+        }] : []),
         ...(process.platform !== "darwin"
           ? [
               {
@@ -364,6 +369,7 @@ function buildApplicationMenuTemplate(options: {
 
 export function rebuildApplicationMenu(options: {
   currentApplicationLocale: Locale;
+  openVosHosts?: (() => void) | undefined;
   zcodeEndpointSelection?: "production" | "test" | "custom";
   executeDesktopCommand: (
     command: DesktopCommandId,
@@ -378,6 +384,7 @@ export function rebuildApplicationMenu(options: {
     Menu.buildFromTemplate(
       buildApplicationMenuTemplate({
         currentApplicationLocale: options.currentApplicationLocale,
+        openVosHosts: options.openVosHosts,
         zcodeEndpointSelection: options.zcodeEndpointSelection,
         executeDesktopCommand: options.executeDesktopCommand,
         currentZoomLevel: options.currentZoomLevel,

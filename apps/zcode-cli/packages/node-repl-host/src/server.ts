@@ -452,6 +452,15 @@ export function captureComputerUseRuntimeFromEnvironment(
 ): ComputerUseRuntime | undefined {
   const socketPath = env[BROKER_SOCKET_ENV]?.trim();
   if (!socketPath) return undefined;
+  if (socketPath === "vivicode-open-source") {
+    if (env.ZCODE_CUA_NODE_REPL_HOST !== "1" || !env.ZCODE_CUA_PLUGIN_AUTHORITY?.trim()) return undefined;
+    try {
+      import.meta.resolve("@trycua/cua-driver");
+    } catch {
+      return undefined;
+    }
+    return createComputerUseRuntime({ driver: "open-source" });
+  }
   if (socketPath === IN_PROCESS_BROKER_SOCKET) {
     return createInProcessComputerUseRuntime(env);
   }

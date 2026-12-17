@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve, win32 } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { ConnectOptions } from "@zcode/server/remote";
 import { listSSHConfigAliasesFromLocalConfig } from "@zcode/services/node";
 import { DEV_HELPER_APP_NAME, HELPER_APP_NAME } from "@zcode/zcode-cua/broker/helperConstants";
@@ -38,6 +39,7 @@ import {
   type ResolveRemoteCdnOptions,
 } from "./remoteCdn.js";
 import { getElectronAppPath, isElectronAppPackaged } from "./desktopElectronApp.js";
+import type { VivicodeLanHostContract } from "../../build/vivicode-vos/contract.js";
 
 declare const __ZCODE_PACKAGED_AGENT_TELEMETRY_ENV__: Readonly<Record<string, string>> | undefined;
 
@@ -62,9 +64,10 @@ function isTruthyRuntimeEnvOverride(name: string): boolean {
 // e2e 运行的是生产构建，默认会和本机正式版 ZCode 共用 app name / userData，
 // 触发 Electron 单实例锁后只激活已有窗口，Chromedriver 无法接管测试进程。
 // 这里允许测试显式隔离运行时身份，正常桌面/远控路径保持原来的默认值。
+export const isViviCodeRuntime = ZCODE_PRODUCT_FLAVOR === "vivicode";
 export const runtimeApplicationName =
   readRuntimeEnvOverride("ZCODE_DESKTOP_APPLICATION_NAME") ??
-  (isLocalDevelopmentRuntime ? "ZCode Dev" : isPreviewPackagedRuntime ? "ZCode Preview" : "ZCode");
+  (isViviCodeRuntime ? "ViviCode" : isLocalDevelopmentRuntime ? "ZCode Dev" : isPreviewPackagedRuntime ? "ZCode Preview" : "ZCode");
 // Electron 的 app.getPath("home") 不一定跟随测试进程里的 HOME 覆盖。
 // e2e 默认工作区依赖 home 路径，因此提供显式覆盖，避免测试写到开发者真实 ~/ZCodeProject。
 export const runtimeHomePath = readRuntimeEnvOverride("ZCODE_DESKTOP_HOME_DIR");
@@ -83,6 +86,27 @@ export const runtimeSessionDataPath =
 // Chromedriver 会注入临时 --user-data-dir，并在该目录等待 DevToolsActivePort。
 // e2e 如果再用 app.setPath 覆盖 userData/sessionData，端口文件会被写到另一个目录，
 // 导致 Electron 已启动但 WebDriver session 一直创建失败。测试态打开该开关后保留 Chromedriver 的目录。
+let viviCodeLanHost: VivicodeLanHostContract | undefined;
+let viviCodeAsrEnv: Record<string, string> = {};
+
+export async function initializeViviCodeLanHost(resourcesPath: string) {
+  if (!isViviCodeRuntime) return;
+  const directory = isElectronAppPackaged()
+    ? join(resourcesPath, "vivicode-vos")
+    : join(import.meta.dirname, "../../build/vivicode-vos");
+  viviCodeLanHost = (await import(pathToFileURL(join(directory, "vivi-vos-hosts.mjs")).href)) as VivicodeLanHostContract;
+  const { origin, key } = await viviCodeLanHost.configureVosAsr();
+  viviCodeAsrEnv = { ZCODE_VIVICODE_ASR_ORIGIN: origin, ZCODE_VIVICODE_ASR_KEY: key };
+}
+
+export function showViviCodeVosHosts() {
+  viviCodeLanHost?.showVosHosts();
+}
+
+export function isViviCodeVosWindow(window: unknown) {
+  return viviCodeLanHost?.isVosWindow(window) ?? false;
+}
+
 export const hostModulePath = join(import.meta.dirname, "../host/index.js");
 export const schedulerModulePath = join(import.meta.dirname, "../scheduler/index.js");
 // 全 App 唯一的扩展进程（docs/plugins/extension-host.md §12.1）。
@@ -602,6 +626,8 @@ export function buildHostProcessEnv(hostProcessLocalEnv: Record<string, string>)
     // OTLP 凭据只定向传到 host；host 初始化 services 时会立即捕获并从 process.env 清除，
     // 后续只在启动 Agent 时短暂注入，不会进入 Bash/MCP/tool env。
     ...agentTelemetryEnv,
+    ...viviCodeAsrEnv,
+    ...(isViviCodeRuntime ? { ZCODE_VIVICODE_OPEN_CUA: "1" } : {}),
     // ZCode 运行时不再使用 NODE_ENV；它会被用户 shell、包管理器和测试框架复用。
     // 这里显式下发 ZCODE_RUNTIME_ENV，并在继承环境里清掉 NODE_ENV，避免 host/agent/Bash 被污染。
     [ZCODE_RUNTIME_ENV_KEY]: resolveHostProcessNodeEnv(),

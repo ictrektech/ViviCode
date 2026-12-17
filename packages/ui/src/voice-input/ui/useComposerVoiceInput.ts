@@ -1,3 +1,4 @@
+import { ZCODE_PRODUCT_FLAVOR } from "@zcode/shared";
 /**
  * Composer 语音输入（docs/chat/composer-voice-input.md）。
  *
@@ -72,7 +73,8 @@ export function useComposerVoiceInput(options: {
   const { voiceInputService } = useBaseWorkspaceServices();
   const isLoggedIn = useZCodeStore((state) => state.user !== null);
   const { intl, locale, systemLocaleSource } = useZCodeIntl();
-  const available = Boolean(options.enabled && microphone && voiceInputService && (isLoggedIn || systemLocaleSource === "vos"));
+  const showModels = systemLocaleSource === "vos" || ZCODE_PRODUCT_FLAVOR === "vivicode";
+  const available = Boolean(options.enabled && microphone && voiceInputService && (isLoggedIn || showModels));
   const permissionGuide = useMicrophonePermissionGuide();
   const showPermissionGuide = permissionGuide.show;
 
@@ -80,13 +82,13 @@ export function useComposerVoiceInput(options: {
   const [voiceModelId, setVoiceModelId] = useState("");
   const modelPicker = useMemo(() => {
     const list = voiceInputService?.listModels;
-    if (systemLocaleSource !== "vos" || !list) return undefined;
+    if (!showModels || !list) return undefined;
     return {
       selectedId: voiceModelId,
       select: setVoiceModelId,
       list,
     };
-  }, [systemLocaleSource, voiceInputService, voiceModelId]);
+  }, [showModels, voiceInputService, voiceModelId]);
   const attemptRef = useRef<Attempt | null>(null);
   // 音量只推给订阅者（音量点阵），不进入本 hook 的 state，避免 Composer 每 100ms 重新渲染。
   const levelListenersRef = useRef(new Set<(peak: number) => void>());

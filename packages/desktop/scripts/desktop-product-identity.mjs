@@ -23,7 +23,17 @@ const PREVIEW_IDENTITY = Object.freeze({
   cuaHelperInstallVariant: "preview",
 });
 
+const VIVICODE_IDENTITY = Object.freeze({
+  flavor: "vivicode",
+  appId: "com.ictrek.vivicode",
+  productName: "ViviCode",
+  linuxExecutableName: "vivicode",
+  linuxPackageName: "vivicode",
+  cuaHelperInstallVariant: null,
+});
+
 export const desktopProductIdentities = Object.freeze({
+  vivicode: VIVICODE_IDENTITY,
   production: PRODUCTION_IDENTITY,
   preview: PREVIEW_IDENTITY,
 });
@@ -57,6 +67,7 @@ export function isPreviewIdentityRequested(env = process.env) {
  * 未知 `ZCODE_ENV` 继续按 test 处理，和共享层 normalizeZCodeEnv 的 fail-safe 默认值一致。
  */
 export function resolveDesktopProductFlavor(env = process.env) {
+  if (env.ZCODE_DESKTOP_DISTRIBUTION === "vivicode") return "vivicode";
   if (isPreviewIdentityRequested(env)) {
     return "preview";
   }
@@ -86,7 +97,7 @@ export function resolveWindowsAppUserModelIdForFlavor(flavor, runtime = { isPack
   if (runtime.isPackaged === false) {
     return "cn.aminer.zcode";
   }
-  return desktopProductIdentities[flavor === "preview" ? "preview" : "production"].appId;
+  return (desktopProductIdentities[flavor] ?? PRODUCTION_IDENTITY).appId;
 }
 
 export function resolveWindowsAppUserModelId(env = process.env, runtime = { isPackaged: true }) {

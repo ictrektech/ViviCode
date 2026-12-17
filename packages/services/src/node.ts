@@ -102,7 +102,7 @@ import { createCloudContentService } from "#src/cloud-content/cloudContentServic
 import { IMarketingTouchService } from "#src/marketing-touch/marketingTouch.js";
 import { createMarketingTouchService } from "#src/marketing-touch/marketingTouchService.js";
 import { IVoiceInputService } from "#src/voice-input/contract.js";
-import { createVosVoiceInputService } from "#src/voice-input/vosVoiceInputService.js";
+import { createVosVoiceInputService, routeDesktopVoiceInput } from "#src/voice-input/vosVoiceInputService.js";
 import { createVoiceInputService } from "#src/voice-input/voiceInputService.js";
 import { createMarketingAssetRegistry } from "#src/marketing-touch/marketingAssetRegistry.js";
 import type { IChannel } from "@zcode/rpc";
@@ -1214,6 +1214,13 @@ export function resolveBundledCuaHelperAppPath(
 }
 
 export { isOfficialCuaPluginEnabledForWorkspace };
+
+const desktopLanVoice = {
+  origin: process.env.ZCODE_VIVICODE_ASR_ORIGIN,
+  key: process.env.ZCODE_VIVICODE_ASR_KEY,
+};
+delete process.env.ZCODE_VIVICODE_ASR_ORIGIN;
+delete process.env.ZCODE_VIVICODE_ASR_KEY;
 
 export function hasGlobalCliZCodeCuaServer(env: NodeJS.ProcessEnv = process.env): boolean {
   const home = env.HOME?.trim() || homedir();
@@ -2584,13 +2591,15 @@ export function createLocalServices(options: {
       const cuaPluginEnabled = isCuaEnabledForContext(context);
       let cuaProductHelperEnv: Record<string, string> = {};
       if (cuaPluginEnabled && (process.platform === "darwin" || process.platform === "win32")) {
-        const brokerSocket =
-          process.platform === "win32" ? getStableCuaPipeName() : resolveBrokerSocketPath();
+        const openDesktopDriver = options?.serviceAuthorityMode === "desktop-local" &&
+          process.env.ZCODE_VIVICODE_OPEN_CUA === "1";
+        const brokerSocket = openDesktopDriver ? "vivicode-open-source"
+          : process.platform === "win32" ? getStableCuaPipeName() : resolveBrokerSocketPath();
         cuaProductHelperEnv = {
           [BROKER_SOCKET_ENV]: brokerSocket,
           [ZCODE_CUA_PLUGIN_AUTHORITY_ENV_KEY]: randomBytes(16).toString("hex"),
         };
-        if (process.platform === "win32") {
+        if (process.platform === "win32" && !openDesktopDriver) {
           const recipe = await resolveStableCuaWinRecipe();
           if (recipe) {
             cuaProductHelperEnv["ZCODE_CUA_WIN_HELPER_RECIPE"] = JSON.stringify({
@@ -3004,6 +3013,19 @@ export function createLocalServices(options: {
   });
   const vosVoiceOrigin = process.env.ZCODE_VOS_CAPABILITY_URL;
   const vosVoiceKey = process.env.ZCODE_VOS_CAPABILITY;
+  const { origin: viviVoiceOrigin, key: viviVoiceKey } = desktopLanVoice;
+  const voiceInputService = () => {
+    if (vosVoiceOrigin && vosVoiceKey) return createVosVoiceInputService(vosVoiceOrigin, vosVoiceKey);
+    const base = createVoiceInputService({
+      apiClient,
+      getToken: () => credentialService.load("zcodejwttoken"),
+      resolveOrigin: resolveCurrentZCodeEndpointOrigin,
+      createSocket: (url) => hostApiNetworkTransport.createWebSocket(url),
+    });
+    return viviVoiceOrigin && viviVoiceKey
+      ? routeDesktopVoiceInput(base, createVosVoiceInputService(viviVoiceOrigin, viviVoiceKey))
+      : base;
+  };
   const services = new ServiceCollection()
     .register(
       IMarketingTouchService,
@@ -3016,17 +3038,7 @@ export function createLocalServices(options: {
         onSnapshot: (snapshot) => marketingAssets.accept(snapshot),
       }),
     )
-    .register(
-      IVoiceInputService,
-      vosVoiceOrigin && vosVoiceKey
-        ? createVosVoiceInputService(vosVoiceOrigin, vosVoiceKey)
-        : createVoiceInputService({
-            apiClient,
-            getToken: () => credentialService.load("zcodejwttoken"),
-            resolveOrigin: resolveCurrentZCodeEndpointOrigin,
-            createSocket: (url) => hostApiNetworkTransport.createWebSocket(url),
-          }),
-    )
+    .register(IVoiceInputService, voiceInputService())
     .register(IFileService, fileService)
     .register(IMediaPreviewService, mediaPreviewService)
     .register(

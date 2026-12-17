@@ -257,3 +257,10 @@ node dist/zcode/debug/zcode/bin/zcode.mjs --web \
 ## 项目声明
 
 功能与优惠范围、维护规则、执行与数据风险，以及许可和第三方版权说明，详见 [NOTICE.md](NOTICE.md)。
+
+### ViviCode desktop
+
+The fork’s desktop packages run on macOS and Windows. ViviCode and the VOS
+edition of ZCode ship together from the same tag and source revision.
+See the [ViviCode guide](docs/desktop/vivicode-vos.md) for LAN hosts,
+V-Scheduler transcription, app management and local Computer Use.

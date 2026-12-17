@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { stageCuaDriverIntoBundledAgents, verifyStagedCuaDriver } from "./cua-driver-package-assets.mjs";
 // 桌面打包态的 agent 运行时资产：把 agent 的 JS bundle（zcode.cjs）放进 bundled-agents/<platform>/glm，
 // 由 app 内置的 Electron Node runtime（ELECTRON_RUN_AS_NODE）执行，替代以前随包内置的独立 Node 二进制。
 //
@@ -564,3 +565,14 @@ stageBundledSkillPack();
 await stageBundledNpmRuntime();
 stageKoffiForCuaPlugin();
 stageSharpForNodeReplPlugin();
+
+if (process.env.ZCODE_DESKTOP_DISTRIBUTION === "vivicode") {
+  const targetPlatform = { os: platform, arch };
+  stageCuaDriverIntoBundledAgents({
+    lookupRoots: [desktopRoot, resolve(desktopRoot, "../.."), resolve(desktopRoot, "../zcode-cua")],
+    glmDir,
+    targetPlatform,
+  });
+  const issues = verifyStagedCuaDriver({ resourcesDir: resolve(glmDir, ".."), targetPlatform });
+  if (issues.length) throw new Error(issues.join("\n"));
+}

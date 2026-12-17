@@ -3308,3 +3308,9 @@ SendMessage 恢复活动的冷路径读取持久化的成功 resumed_background 
 - 根因：`READONLY_COMMAND_POLICIES` 中 `uniq` 原配 `allowAnyArgs: true`，但 `uniq [INPUT [OUTPUT]]` 的第二个位置参数会直接创建或覆盖输出文件，导致 Build 免审批写盘并在 Plan 下放行。
 - 链路不变：AST 解析 → `bash-readonly-policy`（`UNIQ_SAFE_FLAGS` + `uniqCommandIsDangerous` + `GLOB_SENSITIVE_READONLY_COMMANDS` + `hasKnownBashWriteOption`）→ `isRuntimeReadOnlyBashCommand` / `isSearchOrReadBashCommand` → 运行时 capability（`readOnly`/`needsApproval`）→ `PermissionService`、前缀授权省略与 Memory Agent。
 - 影响面：带输出文件参数、首个位置参数后仍有参数、非法/未知选项或未引用通配符的 `uniq` 统一按非只读处理（Build 审批、Plan 拒绝、复合命令不能被其他段前缀授权顺带放行、展示层不再归类为纯读）；`uniq`、`uniq -c <file>`、`sort <file> | uniq -c` 等纯读形态保持免审批与 Plan 放行。工具 schema、描述、事件类型与 UI 不变；CMD 只读策略原本不含 `uniq`，不受影响。规则见 [04-bash.md](04-bash.md#read-only-bash-allowlist) 与 [AST 权限语义](../../../bash-tool-ast-permission-semantics.md)。
+
+## ViviCode 本机 Computer Use
+
+ViviCode 的本机桌面 Host 在 Computer Use 插件启用时，向受信的官方 `node_repl` 宿主传递开源驱动选择。沿用既有的 tool schema、调用账本、会话取消和结果投影。系统权限由用户授予。调用被操作系统拒绝时，返回拒绝结果。远端工作区和 VOS 容器不启用该驱动。驱动不存在时，工具仍按不可用处理。
+
+CI 检查已打包的驱动依赖，在 macOS 和 Windows 上做加载验证。运行时回归分别覆盖非授权宿主的拒绝、停止后的拒绝，以及新的观察与操作收据。

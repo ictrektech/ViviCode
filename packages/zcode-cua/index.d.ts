@@ -28,6 +28,9 @@ export interface ComputerUseRuntime {
 }
 
 export interface ComputerUseRuntimeOptions {
+  driver?: "open-source";
+  /** Test-only driver factory. Production uses the packaged driver. */
+  loadDriver?: () => Promise<unknown>;
   brokerSocketPath?: string;
   refreshMarkerPath?: string;
   ensureBrokerAvailable?: () => Promise<void>;

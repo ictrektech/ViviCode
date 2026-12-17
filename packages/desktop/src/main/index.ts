@@ -215,6 +215,10 @@ import {
   desktopRuntimeEnv,
   resolvePreinstalledEntryShimPath,
   runtimeApplicationName,
+  isViviCodeRuntime,
+  initializeViviCodeLanHost,
+  isViviCodeVosWindow,
+  showViviCodeVosHosts,
   runtimeHomePath,
   runtimeSessionDataPath,
   runtimeUserDataPath,
@@ -334,6 +338,10 @@ import {
 // “System credential storage is unavailable”，分不清模块加载、系统库读写还是文件层，
 // 排查需要多轮用户侧探针。Main 是系统库唯一 owner，在首次访问凭据前注册观察者：
 // 每次密钥加载失败记录一条受控诊断（阶段 + 错误码），不含密钥、路径或原生错误正文。
+if (isViviCodeRuntime) {
+  setDataBaseDir(runtimeUserDataPath ?? join(app.getPath("appData"), "ViviCode"));
+}
+
 observeCredentialKeyFailures((diagnostic) =>
   logger.warn("[credential] 系统凭据库密钥加载失败", diagnostic),
 );
@@ -2110,6 +2118,7 @@ function rebuildMenu() {
     ([zcodeEndpointSelection, settings]) => {
       rebuildApplicationMenu({
         currentApplicationLocale,
+        openVosHosts: isViviCodeRuntime ? showViviCodeVosHosts : undefined,
         zcodeEndpointSelection,
         executeDesktopCommand: executeDesktopCommandForApp,
         currentZoomLevel: resolveFocusedDesktopZoomLevel(),
@@ -2134,7 +2143,7 @@ function resolveFocusedDesktopZoomLevel(): number {
 
 function getApplicationWindowsExcludingCuaIndicator(): BrowserWindow[] {
   return BrowserWindow.getAllWindows().filter(
-    (win) => !win.isDestroyed() && !windowsCuaOperationIndicator.ownsWindow(win),
+    (win) => !win.isDestroyed() && !windowsCuaOperationIndicator.ownsWindow(win) && !isViviCodeVosWindow(win),
   );
 }
 
@@ -2516,7 +2525,7 @@ function createWindowInstance(startupBootstrap: StartupWindowBootstrap = {}) {
   return win;
 }
 
-registerDeepLinkProtocol(logger, { iconPath: linuxDesktopIntegrationIconPath });
+if (!isViviCodeRuntime) registerDeepLinkProtocol(logger, { iconPath: linuxDesktopIntegrationIconPath });
 
 // 系统「用 ZCode 打开」文件（docs/desktop/open-file-with-zcode.md）：文件放进当前会话输入框作为附件。
 // 从微信等外部应用打开时 ZCode 不在前台，getFocusedWindow() 为空；记下最近一次聚焦的主窗口，
@@ -2629,6 +2638,9 @@ app.on("second-instance", (_event, argv, _workingDirectory, additionalData) => {
 
 app.whenReady().then(async () => {
   markMainLaunchAppReady();
+  await initializeViviCodeLanHost(process.resourcesPath).catch(() =>
+    logger.warn("[vivicode] could not initialize VOS host connections"),
+  );
   installRequestSecurityDiagnostics(session.defaultSession.webRequest, logger);
   installLocalMediaPreviewProtocol(session.defaultSession.protocol, {
     isPathAuthorized: localMediaPreviewPathRegistry.isAuthorized,
@@ -2722,7 +2734,7 @@ app.whenReady().then(async () => {
     dataRoot: getZCodeDataRootDir(),
     release: resolvePreinstalledToolsRelease({
       runtimeEnv: desktopRuntimeEnv,
-      productFlavor: ZCODE_PRODUCT_FLAVOR,
+      productFlavor: isViviCodeRuntime ? "production" : ZCODE_PRODUCT_FLAVOR === "preview" ? "preview" : "production",
     }),
     tools,
     windowsEntryShim: resolvePreinstalledEntryShimPath(),
@@ -3159,7 +3171,7 @@ app.whenReady().then(async () => {
         })
       : { blocked: false };
   if (ZCODE_PRODUCT_FLAVOR !== "production") {
-    logger.info("[force-update] Preview 跳过远端强制升级检查");
+    logger.info("[force-update] 当前桌面发行版跳过上游强制升级检查");
   } else if (skipForceUpdateForLocalDevRuntime) {
     logger.info("[force-update] 本地 dev 构建（未打包）跳过远端强制升级检查");
   }

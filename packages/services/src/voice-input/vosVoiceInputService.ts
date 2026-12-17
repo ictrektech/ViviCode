@@ -160,3 +160,50 @@ export function createVosVoiceInputService(
     },
   };
 }
+
+
+/** The selected model owns the recording until it completes or is cancelled. */
+export function routeDesktopVoiceInput(
+  defaultService: IVoiceInputService & { dispose(): void },
+  scheduler: IVoiceInputService & { dispose(): void },
+): IVoiceInputService & { dispose(): void } {
+  const events = new Emitter<VoiceInputEvent>();
+  let active: { id: string; provider: IVoiceInputService } | undefined;
+  const subscriptions = [defaultService, scheduler].map((provider) => provider.onEvent((event) => {
+    if (active?.id !== event.attemptId || active.provider !== provider) return;
+    if (event.type === "completed" || event.type === "error") active = undefined;
+    events.fire(event);
+  }));
+  return {
+    onEvent: events.event,
+    listModels: () => scheduler.listModels?.() ?? Promise.resolve([]),
+    async start(params) {
+      const previous = active;
+      const provider = params.modelId ? scheduler : defaultService;
+      const recording = { id: params.attemptId, provider };
+      active = recording;
+      if (previous) await previous.provider.cancel({ attemptId: previous.id });
+      if (active !== recording) return;
+      await provider.start(params);
+    },
+    async sendAudio(params) {
+      if (active?.id === params.attemptId) await active.provider.sendAudio(params);
+    },
+    async finish(params) {
+      if (active?.id === params.attemptId) await active.provider.finish(params);
+    },
+    async cancel(params) {
+      const current = active;
+      if (current?.id !== params.attemptId) return;
+      active = undefined;
+      await current.provider.cancel(params);
+    },
+    dispose() {
+      active = undefined;
+      for (const subscription of subscriptions) subscription.dispose();
+      defaultService.dispose();
+      scheduler.dispose();
+      events.dispose();
+    },
+  };
+}
