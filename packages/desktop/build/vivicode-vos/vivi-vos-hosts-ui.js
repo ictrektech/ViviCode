@@ -14,6 +14,9 @@ for (const [id, en, zh] of [
   ['web-label', 'HTTPS port for VOS and models', 'VOS 网页与模型端口（HTTPS）'],
   ['port-help','Use 1180 or its external mapping. SSH and internal HTTP are optional.', '默认 1180，远程填映射到 1180 的外部端口。无需开放 SSH 或内部 HTTP。'],
   ['ports-label','Optional diagnostics', '可选诊断端口'],
+  ['ssh-auth-label','SSH authentication','SSH 认证方式'],
+  ['ssh-none','Connect later','稍后连接'], ['ssh-pass','Password','密码'], ['ssh-key','Choose private key after login','登录后选择私钥'],
+  ['remember-label','Remember SSH access on this device','在本机记住 SSH 认证信息'],
   ['ssh-label','SSH port','SSH 端口'], ['ssh-user-label','SSH user','SSH 账号'],
   ['debug-label','Internal HTTP port','内部 HTTP 调试端口'],
   ['tls-label', 'Custom VOS certificate', '自定义 VOS 证书'], ['pin-label', 'Certificate SHA-256 fingerprint', '证书 SHA-256 指纹'],
@@ -207,10 +210,10 @@ function checks(host) {
   secret.type = 'password';
   secret.autocomplete = 'off';
   secret.placeholder = t('SSH password or key passphrase', 'SSH 密码或私钥口令');
-  const run = async key => {
+  const run = async (key, saved = false) => {
     const password = secret.value;
     secret.value = '';
-    const ok = await request('check-ssh', { id: host.id, key, password });
+    const ok = await request('check-ssh', { id: host.id, key, password, saved });
     hosts = await request('list');
     render();
     byId('operation-status').textContent = ok ? t('Connected for 15 minutes. Type @SSH in chat.', '已连接 15 分钟，可在当前对话输入 @SSH。') : t('Cancelled', '已取消');
@@ -218,6 +221,13 @@ function checks(host) {
   const buttons = element('div', undefined, 'actions');
   if (host.sshUser) buttons.append(action(t('Connect with password','密码连接 SSH'), () => run(false)),
     action(t('Choose SSH key','选择 SSH 私钥'), () => run(true)));
+  if (host.hasSavedSsh) buttons.append(
+    action(t('Use saved SSH access', '使用已保存的 SSH 认证'), () => run(false,true)),
+    action(t('Forget SSH access', '清除 SSH 认证'), async () => {
+      hosts = await request('forget-ssh', {id:host.id});
+      operationPanel.close();
+      render();
+    }));
   buttons.append(action('HTTP ' + host.debugPort + ' /ping', async () => {
       const result = await request('debug-ping', { id: host.id });
       byId('operation-status').textContent = result ? 'HTTP ' + result : t('Internal HTTP unreachable', '内部 HTTP 不可达');
@@ -252,6 +262,7 @@ function render() {
       action(t('Refresh', '刷新'), () => refresh(host)),
       action(t('Check ports', '检查端口'), () => checks(host)),
       action(t('Edit', '编辑'), () => {
+        resetForm();
         for (const key of ['origin', 'name', 'username', 'pin', 'sshUser', 'sshPort', 'debugPort']) form.elements[key].value = host[key] || '';
         form.elements.password.required = false;
         form.elements.webPort.value = new URL(host.origin).port || '443';
@@ -315,8 +326,20 @@ function render() {
   list.replaceChildren(...rows);
 }
 
+function authFields() {
+  const method = form.elements.sshAuth.value;
+  const connect = method !== 'later';
+  byId('secret-field').hidden = byId('remember-field').hidden = !connect;
+  byId('secret-label').textContent = method === 'key' ? t('Key passphrase (optional)','私钥口令（可选）') : t('SSH password','SSH 密码');
+  form.elements.sshSecret.value = '';
+  form.elements.sshSecret.required = method === 'password';
+  form.elements.sshUser.required = connect;
+  form.elements.remember.checked = false;
+}
+form.elements.sshAuth.addEventListener('change', authFields);
 function resetForm() {
   form.reset();
+  authFields();
   form.elements.password.required = true;
   form.elements.webPort.placeholder = '1180';
   form.elements.webPort.readOnly = false;
@@ -336,12 +359,25 @@ form.addEventListener('submit', async (event) => {
   save.disabled = true;
   notice.textContent = t('Connecting…', '连接中…');
   try {
-    const data = Object.fromEntries(new FormData(form));
+    const {sshSecret, sshAuth, remember, ...data} = Object.fromEntries(new FormData(form));
+    form.elements.sshSecret.value = '';
     form.elements.password.value = '';
     hosts = await request('save', data);
     resetForm();
     notice.textContent = '';
     render();
+    const saved = hosts.at(-1);
+    if (sshAuth !== 'later') {
+      try {
+        const connected = await request('check-ssh', {
+          id: saved.id, password: sshSecret, key: sshAuth === 'key', remember: remember === 'on',
+        });
+        notice.textContent = connected ? t('Connected. Type @SSH in chat.', '已连接，在当前对话输入 @SSH。') : t('VOS saved. SSH cancelled.', 'VOS 已保存，SSH 已取消。');
+        hosts = await request('list');
+      } catch (error) {
+        notice.textContent = t('VOS saved. ', 'VOS 已保存。') + friendlyError(error);
+      }
+    }
     await Promise.allSettled(hosts.map(refresh));
   } catch (error) {
     notice.textContent = friendlyError(error);

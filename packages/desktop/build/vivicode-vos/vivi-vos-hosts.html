@@ -24,6 +24,11 @@
           <div class="port-options">
             <label><span id="ssh-label"></span><input type="number" min="1" max="65535" name="sshPort" value="22"></label>
             <label><span id="ssh-user-label"></span><input name="sshUser" list="ssh-users" placeholder="ictrek / vivibit" maxlength="64"></label>
+            <label><span id="ssh-auth-label"></span><select name="sshAuth">
+              <option id="ssh-none" value="later"></option><option id="ssh-pass" value="password"></option><option id="ssh-key" value="key"></option>
+            </select></label>
+            <label id="secret-field" hidden><span id="secret-label"></span><input type="password" name="sshSecret" autocomplete="new-password"></label>
+            <label id="remember-field" hidden><span id="remember-label"></span><input type="checkbox" name="remember"></label>
             <datalist id="ssh-users"><option value="ictrek"></option><option value="vivibit"></option></datalist>
             <label><span id="debug-label"></span><input type="number" min="1" max="65535" name="debugPort" value="1182"></label>
           </div>

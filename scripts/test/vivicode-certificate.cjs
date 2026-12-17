@@ -55,6 +55,36 @@ async function exercise() {
     assert.equal(entry.pin, digest.replaceAll(":", "").toLowerCase());
     assert.equal((await request("save", host))[0].id, entry.id);
     assert.equal((await request("probe", { id: entry.id })).online, true);
+    assert.equal(entry.sshUser, "");
+    assert.equal(entry.hasSavedSsh, false);
+    const { Server } = require("node:module").createRequire(join(__dirname, "../../packages/desktop/package.json"))("ssh2");
+    const key = require("node:crypto").generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({type:"pkcs1",format:"pem"});
+    const local = new Server({hostKeys:[key]}, client => {
+      client.on("authentication", ctx => {
+        if (ctx.username === "fixture-ssh" && ctx.method === "password" && ctx.password === "fixture-ssh-secret") ctx.accept();
+        else ctx.reject();
+      });
+    });
+    local.listen(0, "127.0.0.1");
+    await once(local, "listening");
+    const trust = dialog.showMessageBox;
+    try {
+      const id = entry.id;
+      await request("save", {...host, sshUser:"fixture-ssh", sshPort:local.address().port});
+      dialog.showMessageBox = async (_, options) => {
+        assert.ok(options.detail.includes("fixture-ssh@127.0.0.1:" + local.address().port));
+        assert.ok(options.detail.includes("SHA256:"));
+        return { response:1 };
+      };
+      assert.equal(await request("check-ssh", {id,password:"fixture-ssh-secret",remember:true}), true);
+      assert.equal((await request("disconnect-ssh", {id}))[0].hasSavedSsh, true);
+      assert.ok(!readFileSync(join(dir,"profile","vivi-vos-hosts.json"),"utf8").includes("fixture-ssh-secret"));
+      assert.equal(await request("check-ssh", {id,saved:true}), true);
+      assert.equal((await request("forget-ssh", {id}))[0].hasSavedSsh, false);
+    } finally {
+      dialog.showMessageBox = trust;
+      local.close();
+    }
     server.setSecureContext(credentials("replacement"));
     await assert.rejects(request("save", host), /VOS_PIN_MISMATCH/);
     assert.equal((await request("list"))[0].pin, entry.pin);

@@ -96,7 +96,7 @@ function changeHosts(change) {
 function publicHosts(hosts) {
   return hosts.map(host => {
     const { id, name, origin, username, pin } = host;
-    return { id, name, origin, username, pin, sshConnected: ssh.has(id), ...connectionOptions(host) };
+    return { id, name, origin, username, pin, hasSavedSsh: !!host.savedSsh, sshConnected: ssh.has(id), ...connectionOptions(host) };
   });
 }
 
@@ -247,6 +247,9 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
       }
       if (!updated.password) throw new Error('VOS_LOGIN_REQUIRED');
       updated.pin = await verifyHost(updated);
+      if (existing?.savedSsh && existing.sshPort === updated.sshPort && existing.sshUser === updated.sshUser && existing.pin === updated.pin) {
+        updated.savedSsh = existing.savedSsh;
+      }
       const validation = session.fromPartition('vivi-validation-' + randomUUID(), { cache: false });
       configureCertificates(validation, updated);
       try {
@@ -276,28 +279,57 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
   if (command === 'check-ssh') {
     const { sshUser, sshPort } = connectionOptions(host);
     const zh = app.getLocale().startsWith('zh');
-    const password = String(data.password || '');
+    if (!sshUser) throw new Error('SSH user required');
+    let password = String(data.password || '');
     let credential;
-    if (data.key === true) {
+    let keyPath;
+    if (data.saved) {
+      if (!host.savedSsh) throw new Error('SSH credentials unavailable');
+      const saved = JSON.parse(safeStorage.decryptString(Buffer.from(host.savedSsh, 'base64')));
+      password = saved.password;
+      keyPath = saved.keyPath;
+    } else if (data.key === true) {
       const pick = await dialog.showOpenDialog(manager, {
         title: zh ? '选择 SSH 私钥' : 'Select SSH private key', properties: ['openFile'],
       });
       if (pick.canceled) return false;
-      if ((await fs.stat(pick.filePaths[0])).size > 65536) throw new Error('Invalid SSH key');
-      credential = { privateKey: await fs.readFile(pick.filePaths[0]), passphrase: password || undefined };
+      keyPath = pick.filePaths[0];
+    }
+    if (keyPath) {
+      try {
+        const info = await fs.stat(keyPath);
+        if (!info.isFile() || info.size > 65536) throw new Error();
+        credential = { privateKey: await fs.readFile(keyPath), passphrase: password || undefined };
+      } catch { throw new Error('Select a readable SSH private key'); }
     } else {
       if (!password) throw new Error(zh ? '请填写 SSH 密码' : 'Enter an SSH password');
       credential = { password };
     }
-    const { Client } = createRequire(path.join(app.getAppPath(), 'package.json'))('ssh2');
-    return checkSsh(Client, host, credential, async fingerprint => {
+    const { Client } = createRequire(app.isPackaged ? path.join(app.getAppPath(), 'package.json') : import.meta.url)('ssh2');
+    let connection;
+    await checkSsh(Client, host, credential, async fingerprint => {
       const choice = await dialog.showMessageBox(manager, {
         type: 'warning', message: zh ? '请向管理员核对 SSH 主机指纹' : 'Verify the SSH host fingerprint with your administrator',
         detail: sshUser + '@' + new URL(host.origin).hostname + ':' + sshPort + '\n' + fingerprint,
         buttons: zh ? ['取消','核对无误并连接'] : ['Cancel','Verify and connect'], defaultId: 0, cancelId: 0,
       });
       return choice.response === 1;
-    }, client => ssh.connect(host.id, client));
+    }, client => { connection = client; });
+    try {
+      const same = item => item.id === host.id && item.sshPort === host.sshPort && item.sshUser === host.sshUser && item.pin === host.pin;
+      if (data.remember === true) {
+        if (!safeStorage.isEncryptionAvailable()) throw new Error('Secure storage unavailable');
+        const savedSsh = safeStorage.encryptString(JSON.stringify({ password, keyPath })).toString('base64');
+        await changeHosts(async items => items.map(item => same(item) ? {...item, savedSsh} : item));
+      }
+      if (!(await loadHosts()).some(same)) throw new Error('Host changed');
+      ssh.connect(host.id, connection);
+      return true;
+    } catch (error) { connection.destroy(); throw error; }
+  }
+  if (command === 'forget-ssh') {
+    ssh.disconnect(host.id);
+    return publicHosts(await changeHosts(async items => items.map(item => item.id === host.id ? {...item, savedSsh:undefined} : item)));
   }
   if (command === 'disconnect-ssh') {
     ssh.disconnect(host.id);

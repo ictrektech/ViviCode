@@ -6,7 +6,7 @@ h2 { font-size: 18px; }
 h3 { font-size: 15px; margin: 0; }
 fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; border: 1px solid color-mix(in srgb, CanvasText 18%, Canvas); border-radius: 10px; padding: 16px; }
 label { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-input, button { font: inherit; color: inherit; background: Field; border: 1px solid color-mix(in srgb, CanvasText 25%, Canvas); border-radius: 6px; padding: 7px 10px; }
+input, select, button { font: inherit; color: inherit; background: Field; border: 1px solid color-mix(in srgb, CanvasText 25%, Canvas); border-radius: 6px; padding: 7px 10px; }
 button { width: fit-content; cursor: pointer; }
 #save-button, #cancel-edit { align-self: end; }
 button:disabled { opacity: .6; cursor: default; }
@@ -31,3 +31,4 @@ dialog pre { white-space: pre-wrap; font: inherit; overflow-wrap: anywhere; }
 .port-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 12px; margin-top: 12px; }
 #port-help { margin: 0; align-self: center; font-size: 13px; opacity: .8; }
 @media(max-width: 560px) { fieldset { grid-template-columns: minmax(0,1fr); } }
+[hidden] { display: none !important; }
