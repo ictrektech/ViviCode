@@ -20,6 +20,15 @@ action and the sign-in bridge that VOS installs after the iframe loads.
 
 ## Release
 
+For a GitHub title correction, edit the existing release directly. For desktop-only
+or packaging-only releases, check that the VOS runtime, web bundle, dependencies
+and image inputs have no effective changes. Verify both published manifests, skip
+steps 2 and 3, then use `ictrek.app/scripts/update_version.sh --reuse-images` in
+step 4. Add `--dry-run` to preview the package and image versions without pushing.
+The release commit records the original service version in `ictrek.app/IMAGE_VERSION`
+across consecutive reuses. Both Feishu lookups must succeed before tagging.
+For a changed service use the normal flow below, which resets the image version.
+
 1. Run `ictrek.app/scripts/update_version.sh --dry-run` on the Git checkout.
 2. Synchronize the checkout to the two native build hosts. Build and verify the
    candidate with the following commands. Replace the version with the one

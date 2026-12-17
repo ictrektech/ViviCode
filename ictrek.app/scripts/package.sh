@@ -8,9 +8,8 @@ version="${PACKAGE_VERSION:?Set PACKAGE_VERSION from the VOS release tag}"
 mkdir -p "$root/dist"
 stage="$(mktemp -d "$root/dist/.staging.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT
-# Only the Compose startup contract changed in this package revision.
-image_version="$version"
-if [[ "$version" == "4.2.0-vos.20" || "$version" == "4.2.0-vos.21" ]]; then image_version="4.2.0-vos.19"; fi
+image_version="$(cat "$root/IMAGE_VERSION")"
+echo "Packaging ZCode $version with service images $image_version"
 for target in amd arm; do
   image="$(python3 "$root/scripts/release_images.py" read "$target" "$image_version")"
   printf 'ZCODE_%s_IMAGE=%s\n' "$(printf '%s' "$target" | tr '[:lower:]' '[:upper:]')" "$image" >> "$stage/.env"
