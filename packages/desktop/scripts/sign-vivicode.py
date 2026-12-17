@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import os
+import plistlib
 from pathlib import Path
 import secrets
 import shutil
@@ -41,7 +42,16 @@ def sign_bundle(app, identity, keychain):
               ("cffaedfe", "feedfacf", "cefaedfe", "feedface", "cafebabe", "cafebabf")}
     for parent, dirs, files in os.walk(app, topdown=False):
         folder = Path(parent)
+        # codesign treats the main executable as its enclosing bundle. Sign it
+        # with the bundle once every nested helper has its final signature.
+        principal = None
+        info = folder.parent / "Info.plist"
+        if folder.name == "MacOS" and info.is_file():
+            with info.open("rb") as source:
+                principal = plistlib.load(source).get("CFBundleExecutable")
         for filename in files:
+            if filename == principal:
+                continue
             item = folder / filename
             if item.is_symlink() or not item.is_file():
                 continue
@@ -49,7 +59,7 @@ def sign_bundle(app, identity, keychain):
                 if source.read(4) not in magics:
                     continue
             if "Mach-O" in read("file", "-b", item):
-                run(*command, item, stderr=subprocess.PIPE)
+                run(*command, item)
         if folder == app or folder.suffix in (".app", ".framework", ".xpc", ".appex"):
             plist = "entitlements.mac.plist" if folder == app else "entitlements.mac.inherit.plist"
             run(*command, "--entitlements", entitlements / plist, folder)
