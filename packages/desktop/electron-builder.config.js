@@ -1047,8 +1047,10 @@ export default {
     // electron-builder 若再次签名嵌套 Helper 会改变 CDHash，使最终用户包中的 staple 失效。
     signIgnore: [
       "[/\\\\]Contents[/\\\\]Resources[/\\\\]cua-helper([/\\\\]|$)",
-      "[/\\\\]Contents[/\\\\]Resources[/\\\\]glm([/\\\\]|$)",
-      "[/\\\\]Contents[/\\\\]Resources[/\\\\]tools([/\\\\]|$)",
+      ...(desktopProductIdentity.flavor === "vivicode" ? [] : [
+        "[/\\\\]Contents[/\\\\]Resources[/\\\\]glm([/\\\\]|$)",
+        "[/\\\\]Contents[/\\\\]Resources[/\\\\]tools([/\\\\]|$)",
+      ]),
     ],
   },
   win: {

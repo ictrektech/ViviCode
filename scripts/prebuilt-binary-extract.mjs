@@ -55,8 +55,12 @@ export function extractPrebuiltArchive({ archivePath, archiveExt, extractDir, cw
   }
 
   const tarCwd = cwd ?? process.cwd();
+  // Windows System32 uses bsdtar and accepts drive-qualified archive paths.
+  const tar = process.platform === "win32" && process.env.SystemRoot
+    ? join(process.env.SystemRoot, "System32", "tar.exe")
+    : "tar";
   runCommand(
-    "tar",
+    tar,
     ["-xzf", resolveTarArchiveArg(archivePath, tarCwd), "-C", toTarPosixPath(extractDir)],
     { cwd: tarCwd },
   );

@@ -67,6 +67,7 @@ jobs:
   desktop:
     name: ViviCode ${{ matrix.platform }} ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    environment: vivicode-build
     strategy:
       fail-fast: false
       matrix:
@@ -75,6 +76,7 @@ jobs:
           - {runner: macos-15-intel, platform: mac, arch: x64}
           - {runner: windows-2022, platform: win, arch: x64}
     env:
+      NODE_OPTIONS: --max-old-space-size=8192
       ZCODE_ENV: production
       ZCODE_DESKTOP_DISTRIBUTION: vivicode
       ELECTRON_MIRROR: https://github.com/electron/electron/releases/download/
@@ -121,12 +123,29 @@ jobs:
           pnpm architecture:check --changed
           pnpm typecheck
           pnpm lint
-      - name: Bundle and verify desktop installer
+      - name: Bundle and verify Windows installer
+        if: matrix.platform == 'win'
         shell: bash
         env:
           TARGET_OS: ${{ matrix.platform }}
           TARGET_ARCH: ${{ matrix.arch }}
         run: pnpm bundle:desktop -- --os "$TARGET_OS" --arch "$TARGET_ARCH"
+      - name: Sign macOS installer with Developer ID
+        if: matrix.platform == 'mac'
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.VIVICODE_MAC_SIGNING_IDENTITY }}
+          VIVICODE_MAC_P12: ${{ secrets.VIVICODE_MAC_P12 }}
+          VIVICODE_MAC_P12_PASSWORD: ${{ secrets.VIVICODE_MAC_P12_PASSWORD }}
+        run: bash packages/desktop/scripts/release-macos.sh sign
+      - name: Notarize macOS installer and staple tickets
+        if: matrix.platform == 'mac'
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+          VIVICODE_APPLE_KEY: ${{ secrets.VIVICODE_APPLE_KEY }}
+          VIVICODE_APPLE_KEY_ID: ${{ secrets.VIVICODE_APPLE_KEY_ID }}
+          VIVICODE_APPLE_ISSUER: ${{ secrets.VIVICODE_APPLE_ISSUER }}
+        run: bash packages/desktop/scripts/release-macos.sh notarize
       - uses: actions/upload-artifact@v6
         with:
           name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
@@ -185,7 +204,7 @@ jobs:
             {
               echo "ViviCode desktop and ZCode for VOS $version"
               echo
-              echo "macOS and Windows installers are currently unsigned distribution builds."
+              echo "macOS installers are Developer ID signed and notarized. The Windows installer is unsigned."
               if [[ -n "$previous" ]]; then
                 echo
                 echo "Changes since $previous:"
