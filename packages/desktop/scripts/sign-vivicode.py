@@ -184,6 +184,8 @@ def main():
         if job["conclusion"] and job["conclusion"] != "success":
             raise SystemExit("Build did not succeed")
         jobs = json.loads(read("gh", "api", job["jobs_url"]))["jobs"]
+        if any(j["conclusion"] in ("failure", "cancelled") for j in jobs):
+            raise SystemExit("A release job failed or was cancelled")
         if all(any(j["name"] == name and j["conclusion"] == "success" for j in jobs)
                for name in ("ViviCode mac arm64", "ViviCode mac x64", "ViviCode win x64")):
             if args.candidate or any(j["name"] == "vos-package" and j["conclusion"] == "success" for j in jobs):

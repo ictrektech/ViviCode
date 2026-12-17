@@ -1010,7 +1010,8 @@ export default {
   fileAssociations: buildAttachmentFileAssociations(desktopProductIdentity.productName),
   mac: {
     minimumSystemVersion: "13.0.0",
-    target: ["dmg", "zip"],
+    // The release Mac creates the DMG from the signed app.
+    target: desktopProductIdentity.flavor === "vivicode" ? ["zip"] : ["dmg", "zip"],
     category: "public.app-category.developer-tools",
     artifactName: buildDesktopArtifactName("mac"),
     // macOS 语言包是 en.lproj / zh_CN.lproj，沿用顶层 "en-US" 会一个都匹配不上被全部删掉，
