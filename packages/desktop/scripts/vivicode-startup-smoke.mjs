@@ -40,6 +40,12 @@ try {
   await page.getByTestId("login-menu-item").click({ timeout: 15000 });
   await page.getByTestId("settings-page").waitFor({ state: "visible", timeout: 15000 });
   if (await login.isVisible()) throw new Error("Model settings redirected to official login");
+  await page.getByTestId("model-provider-add-provider-button").click({ timeout: 15000 });
+  await page.getByTestId(/^model-provider-template-item-(?!custom$).+/).first().waitFor({ timeout: 15000 });
+  await page.getByTestId("model-provider-template-item-custom").click({ timeout: 15000 });
+  await page.getByTestId("model-provider-base-url-input").first().waitFor({ timeout: 15000 });
+  if (await login.isVisible()) throw new Error("Custom provider setup required an official account");
+  console.log("Preset and custom provider setup available without a VOS host");
   console.log("Empty profile entered workspace and opened model settings without Z.AI login");
 } finally {
   await app?.close();
