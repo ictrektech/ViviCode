@@ -29,11 +29,11 @@ export const whatsappChannel: SocketBotChannel = {
     for (const chunk of splitText(text, 4000)) await socket.sendMessage(recipient, { text: chunk });
   },
   async listen(connection) {
-    const { default: makeWASocket, Browsers, DisconnectReason, useMultiFileAuthState } = await loadSocketSdk<typeof import("@whiskeysockets/baileys")>("@whiskeysockets/baileys");
+    const { default: makeWASocket, Browsers, DisconnectReason, useMultiFileAuthState: loadAuthState } = await loadSocketSdk<typeof import("@whiskeysockets/baileys")>("@whiskeysockets/baileys");
     const directory = authDirectory(connection.botId);
     await mkdir(directory, { mode: 0o700, recursive: true });
     await chmod(directory, 0o700);
-    const { state, saveCreds } = await useMultiFileAuthState(directory);
+    const { state, saveCreds } = await loadAuthState(directory);
     connection.signal.throwIfAborted();
     const socket = makeWASocket({
       auth: state, logger, browser: Browsers.macOS("zcode"), markOnlineOnConnect: false,

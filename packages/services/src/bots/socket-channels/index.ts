@@ -39,7 +39,7 @@ interface Dependencies {
 export function createSocketBotChannels(deps: Dependencies) {
   const active = new Map<string, { abort: AbortController; done: Promise<void>; fingerprint: string }>();
   const refreshQueue = createLatestRuntimeRefreshQueue();
-  const useCredential = async (bot: BotConfig) => {
+  const resolveBotCredential = async (bot: BotConfig) => {
     const value = bot.credentialRef ? await deps.loadCredential(bot.credentialRef) : undefined;
     if (!value) throw new Error("Provider credential missing");
     return value;
@@ -50,7 +50,7 @@ export function createSocketBotChannels(deps: Dependencies) {
     return {
       async test(bot) {
         try {
-          const credential = await useCredential(bot);
+          const credential = await resolveBotCredential(bot);
           if (!channel.name) {
             const ready = deps.statusSink.getRuntimeStatus(bot.id)?.status === "connected";
             return { ok: ready, message: ready ? "Connected" : "Provider socket is not connected" };
@@ -62,14 +62,14 @@ export function createSocketBotChannels(deps: Dependencies) {
         }
       },
       async resolveName(bot) {
-        return (await channel.name?.(await useCredential(bot))) || null;
+        return (await channel.name?.(await resolveBotCredential(bot))) || null;
       },
       async send(bot, message) {
         const options = message.selection?.options;
         const text = options
           ? [message.text, ...options.map((option, i) => `${i + 1}. ${option.label}`)].join("\n")
           : message.text;
-        await channel.send(await useCredential(bot), message.providerUserId, text, bot.id);
+        await channel.send(await resolveBotCredential(bot), message.providerUserId, text, bot.id);
       },
       parseCallback(payload) {
         if (typeof payload !== "object" || payload === null || !(inbound in payload)) return [];
@@ -125,7 +125,7 @@ export function createSocketBotChannels(deps: Dependencies) {
           deps.statusSink.setRuntimeStatus({ botId: bot.id, provider: bot.provider, status: bot.enabled ? "idle" : "disabled", pairingQr: undefined });
           continue;
         }
-        const credential = await useCredential(bot).catch(() => "");
+        const credential = await resolveBotCredential(bot).catch(() => "");
         if (!credential) {
           deps.statusSink.setRuntimeStatus({ botId: bot.id, provider: bot.provider, status: "error", message: "Provider credential missing" });
           continue;

@@ -164,6 +164,8 @@
         "src/runtime/agent-runtime.ts",
         "src/tool/executor/call-runner.ts",
         "src/runtime/methods/compact-active.ts",
+        // Keep the V-Harness operations gateway together for upstream synchronization.
+        "**/ictrek.app/runtime/vos-ops.mjs",
         "**/packages/ui/src/remote-connection-flow/index.ts"
       ],
       "rules": {
