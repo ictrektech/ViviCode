@@ -1,0 +1,31 @@
+ZCode 原始上游
+
+原始仓库    https://github.com/zai-org/ZCode
+Git 地址    git@github.com:zai-org/ZCode.git
+默认分支    main
+历史 fork   https://github.com/ictrektech/ZCode
+维护仓库    https://github.com/ictrektech/ViviCode
+VAI 路径    apps/ViviCode
+
+迁移时的共同基线为 ZCode v4.2.0，提交 82a618d43999f50b22115cfba5d602ec2c6b9e8b。
+后续以 Git 历史为准，用 git merge-base HEAD upstream/main 查询当前共同基线。
+
+在子模块根目录检查更新
+
+先运行 git remote -v。origin 应指向 ictrektech/ViviCode。
+仅在没有 upstream 时添加它。已有 upstream 时先核对地址。
+
+    git remote add upstream git@github.com:zai-org/ZCode.git
+    git fetch --no-tags upstream main
+    git log --oneline HEAD..upstream/main
+    git diff --stat HEAD...upstream/main
+
+确认 main 工作区干净且已与 origin/main 同步后，按需要合并。
+
+    git switch main
+    git pull --ff-only origin main
+    git merge --no-ff upstream/main
+
+处理冲突时保留 VOS 集成、ViviCode 桌面功能、更新与签名配置。
+检查 .github/workflows/，只保留本项目的 vos-release.yml 联合发布流程。
+验证后推送 origin main，并在 VAI 主仓库更新 apps/ViviCode 子模块指针。
