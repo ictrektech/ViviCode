@@ -13,7 +13,7 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[3]
-OPENSSL = shutil.which("openssl", path="/opt/homebrew/bin:/usr/local/bin")
+OPENSSL = shutil.which("openssl", path="/opt/homebrew/opt/openssl@3/bin:/opt/homebrew/bin:/usr/local/opt/openssl@3/bin:/usr/local/bin")
 
 
 def run(*args, **kwargs):
@@ -95,7 +95,9 @@ def prepare(version, arch, output):
         raise SystemExit("Unexpected application bundle")
     if read("plutil", "-extract", "CFBundleShortVersionString", "raw", info) != version:
         raise SystemExit("Unexpected application version")
-    run("lipo", "-verify_arch", "x86_64" if arch == "x64" else arch, app / "Contents/MacOS/ViviCode")
+    expected = "x86_64" if arch == "x64" else arch
+    if read("lipo", "-archs", app / "Contents/MacOS/ViviCode").split() != [expected]:
+        raise SystemExit(f"Unexpected application architecture for {arch}")
     updater = Path("vivicode-vos/vivi-vos-update.mjs")
     if (app / "Contents/Resources" / updater).read_bytes() != (ROOT / "packages/desktop/build" / updater).read_bytes():
         raise SystemExit("Packaged updater does not match the release source")
@@ -159,12 +161,19 @@ def sign(inputs, output, header, proof, windows, version, common, update):
         previous = [line.strip().strip('"') for line in read("security", "list-keychains", "-d", "user").splitlines()]
         run("security", "create-keychain", "-p", password, chain)
         try:
+            run("security", "list-keychains", "-d", "user", "-s", chain, *previous)
             run("security", "unlock-keychain", "-p", password, chain)
             run("security", "set-keychain-settings", "-lut", "21600", chain)
             run("security", "import", p12, "-k", chain, "-P", cert["password"],
                 "-T", "/usr/bin/codesign", stdout=subprocess.DEVNULL)
             run("security", "set-key-partition-list", "-S", "apple-tool:,apple:", "-s",
                 "-k", password, chain, stdout=subprocess.DEVNULL)
+            identities = read("security", "find-identity", "-v", "-p", "codesigning", chain)
+            matches = [line.split()[1] for line in identities.splitlines() if cert["identity"] in line]
+            if len(matches) != 1:
+                raise SystemExit("Expected one valid Vivibit Developer ID identity")
+            cert["identity"] = matches[0]
+            run("security", "unlock-keychain", "-p", password, chain)
             for app, prefix in inputs:
                 results.extend(notarize(app, prefix, common, chain, key))
             manifest = private / "manifest"
