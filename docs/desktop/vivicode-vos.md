@@ -4,9 +4,17 @@ ViviCode is the desktop distribution of this fork for macOS and Windows. It has 
 
 Each production release starts with the existing VOS trigger tag. GitHub Actions builds the ARM and AMD VOS pull package from the registered service images and packages the macOS Apple Silicon, macOS Intel and Windows x64 desktop installers from the tagged source. All artifacts must pass validation before publication. The single GitHub release contains the pull package, desktop installers and SHA-256 checksums. It remains a draft until the stable VOS App Store accepts the matching version. A failed installation build or store publication does not expose a partial GitHub release.
 
-GitHub Actions builds both Mac ZIPs without Apple credentials. Start the paired release from the signing Mac with `ictrek.app/scripts/update_version.sh`. Keep the Mac online while the script waits for the matching tag and commit, downloads the unsigned ZIPs, signs both apps with Developer ID, and submits each DMG to Apple. It reads `~/.apple.json` locally and requires Python 3.11+, Homebrew OpenSSL 3, Xcode and authenticated GitHub CLI access. The Mac staples the tickets, verifies Gatekeeper and uploads the signed DMGs and ZIPs to the release draft. CI checks the signed hashes against the pinned certificate fingerprint, commit, run and attempt before publishing. A renewed certificate requires updating the fingerprint in `verify-macos-release.sh`.
+Run `ictrek.app/scripts/update_version.sh` to release. Only a release tag on main
+can access the `macos-release` GitHub environment. A dedicated macOS job imports
+the Vivibit Inc. Developer ID into a temporary keychain, signs both architectures,
+checks Apple notarization and signs the update manifest with an independent key.
+The publishing job verifies the signed downloads before publishing the paired
+desktop and VOS release. Windows installers are unsigned. No local Mac is needed.
+When renewing the certificate, update its SHA-256 pin in the signing and verification scripts.
 
-To resume during the CI waiting period, run `python3 packages/desktop/scripts/sign-vivicode.py RUN_ID` from the matching clean release checkout. For a manual main-branch candidate, append `--candidate` to verify the signed assets locally. Signing removes extracted app bundles on exit. Candidate mode keeps the installer files and signature manifest. Windows installers are unsigned.
+旧版桌面用户需从 GitHub Releases 手动下载安装一次。此后可正常检查更新。
+Existing desktop users must install once from GitHub Releases to switch update keys.
+VOS updates and public APIs are unchanged.
 
 The desktop release uses a separate build identity and cannot receive the upstream ZCode automatic updater or forced upgrade gate. The existing ZCode OAuth callback scheme remains available for official providers. Native association follows the operating system’s selected handler if multiple editions are installed. ViviCode uses the selected VOS workspace for account-bound platform capabilities.
 

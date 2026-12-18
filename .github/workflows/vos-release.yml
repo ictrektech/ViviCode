@@ -167,9 +167,52 @@ jobs:
             packages/desktop/dist/ViviCode-*.zip
             packages/desktop/dist/ViviCode-*.exe
 
+  sign:
+    if: github.event_name == 'push' && github.repository == 'ictrektech/ViviCode' && startsWith(github.ref, 'refs/tags/vos-zcode-v')
+    needs: [desktop]
+    environment: macos-release
+    runs-on: macos-15
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify tagged source belongs to main
+        run: |
+          set -eu
+          test "$GITHUB_REF" = "refs/tags/vos-zcode-v$(cat ictrek.app/VERSION)"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          pattern: desktop-*
+          path: unsigned
+      - name: Sign with Vivibit Inc. and verify Apple notarization
+        env:
+          APPLE_P12_BASE64: ${{ secrets.APPLE_P12_BASE64 }}
+          APPLE_P12_PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}
+          APPLE_P8_BASE64: ${{ secrets.APPLE_P8_BASE64 }}
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+          UPDATE_SIGNING_KEY_BASE64: ${{ secrets.UPDATE_SIGNING_KEY_BASE64 }}
+        run: python3 packages/desktop/scripts/sign-vivicode.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: signed-desktop
+          path: signed/
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+          retention-days: 7
+
   publish:
     if: github.ref_type == 'tag'
-    needs: [vos-package, desktop]
+    needs: [vos-package, desktop, sign]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -186,6 +229,10 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: desktop-win-x64
+          path: release-assets
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: signed-desktop
           path: release-assets
       - name: Validate matched artifacts and stage a draft
         id: release
@@ -215,6 +262,7 @@ jobs:
           else
             previous="$(gh release list --exclude-drafts --limit 100 --json tagName --jq '[.[].tagName | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+-vos\\.[0-9]+$"))][0] // ""')"
             {
+              echo "旧版桌面用户请从本页手动安装一次新版，之后可恢复自动更新。 Existing desktop users must install this release manually once to trust the new update key."
               echo "ViviCode desktop and ZCode for VOS $version"
               echo
               echo "macOS installers are Developer ID signed and notarized. The Windows installer is unsigned."
@@ -227,6 +275,7 @@ jobs:
             gh release create "$tag" --verify-tag --draft --title "$tag" --notes-file release-notes.md
           fi
           bash packages/desktop/scripts/verify-macos-release.sh "$version"
+          gh release upload "$tag" release-assets/ViviCode-*-mac-* release-assets/mac-*.cms release-assets/ViviCode-update.json --clobber
           (cd release-assets && sha256sum "${assets[@]}" > SHA256SUMS.txt)
           for asset in "zcode_${version}_pull.tar" "ViviCode-$version-win-x64.exe" SHA256SUMS.txt; do
             gh release upload "$tag" "release-assets/$asset" --clobber

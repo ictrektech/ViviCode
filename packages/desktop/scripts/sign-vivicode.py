@@ -1,5 +1,5 @@
-"""Sign only the GitHub run selected by this Mac's release checkout."""
-import argparse
+"""Sign the paired release in the isolated macOS job."""
+import re
 import base64
 import hashlib
 import json
@@ -10,11 +10,9 @@ import secrets
 import shutil
 import subprocess
 import tempfile
-import time
+
 
 ROOT = Path(__file__).resolve().parents[3]
-REPO = "ictrektech/ViviCode"
-BUILD = Path.home() / "dev/build/ZCode"
 OPENSSL = shutil.which("openssl", path="/opt/homebrew/bin:/usr/local/bin")
 
 
@@ -29,9 +27,28 @@ def read(*args):
     return run(*args, text=True, stdout=subprocess.PIPE).stdout.strip()
 
 
-def github(*args):
-    return read("gh", *args, "-R", REPO)
 
+def release_inputs():
+    os.umask(0o077)
+    version = Path("ictrek.app/VERSION").read_text().strip()
+    if (os.environ["GITHUB_REPOSITORY"] != "ictrektech/ViviCode"
+            or os.environ["GITHUB_REF"] != "refs/tags/vos-zcode-v" + version
+            or os.environ["GITHUB_EVENT_NAME"] != "push"
+            or not re.fullmatch(r"\d+\.\d+\.\d+-vos\.\d{2}", version)):
+        raise RuntimeError("Unexpected release source")
+    cert = {"identity": "Developer ID Application: Vivibit Inc. (Z8MNM7RZ3U)",
+            "p12Base64": os.environ.pop("APPLE_P12_BASE64"),
+            "password": os.environ.pop("APPLE_P12_PASSWORD")}
+    asc = {"keyId": os.environ.pop("APPLE_KEY_ID"), "issuerId": os.environ.pop("APPLE_ISSUER_ID"),
+           "privateKeyBase64": os.environ.pop("APPLE_P8_BASE64")}
+    update = base64.b64decode(os.environ.pop("UPDATE_SIGNING_KEY_BASE64"), validate=True)
+    data = subprocess.check_output(
+        ["/usr/bin/openssl", "pkcs12", "-clcerts", "-nokeys", "-passin", "env:P12_PASSWORD"],
+        input=base64.b64decode(cert["p12Base64"], validate=True), env={"P12_PASSWORD": cert["password"]})
+    leaf = subprocess.check_output(["/usr/bin/openssl", "x509", "-outform", "DER"], input=data)
+    if hashlib.sha256(leaf).hexdigest() != "016da30a88c824f46e4fffa9d6e26e186a4005aa5d1f717683ae07b62d3b0932":
+        raise RuntimeError("Unexpected Developer ID certificate")
+    return version, {"certificates": {"developerIdApplication": cert}, "appStoreConnect": asc}, update
 
 def sign_bundle(app, identity, keychain):
     # Sign leaf Mach-O files before the frameworks, helpers and main bundle.
@@ -66,13 +83,13 @@ def sign_bundle(app, identity, keychain):
     run("codesign", "--verify", "--deep", "--strict", app)
 
 
-def prepare(run_id, version, arch, output):
+def prepare(version, arch, output):
     prefix = f"ViviCode-{version}-mac-{arch}"
     stage = output / arch
     stage.mkdir()
-    github("run", "download", run_id, "--name", "desktop-mac-" + arch, "--dir", stage)
+    source = Path("unsigned") / ("desktop-mac-" + arch)
     app = stage / "ViviCode.app"
-    run("ditto", "-x", "-k", stage / (prefix + ".zip"), stage)
+    run("ditto", "-x", "-k", source / (prefix + ".zip"), stage)
     info = app / "Contents/Info.plist"
     if app.is_symlink() or read("plutil", "-extract", "CFBundleIdentifier", "raw", info) != "com.ictrek.vivicode":
         raise SystemExit("Unexpected application bundle")
@@ -128,11 +145,7 @@ def sign_update(files, version, pem, output):
     return update
 
 
-def sign(inputs, output, header, proof, windows, version):
-    config = Path.home() / ".apple.json"
-    if config.stat().st_mode & 0o077:
-        raise SystemExit("Restrict ~/.apple.json to its owner")
-    common = json.loads(config.read_text())["common"]
+def sign(inputs, output, header, proof, windows, version, common, update):
     cert = common["certificates"]["developerIdApplication"]
     results = []
     with tempfile.TemporaryDirectory(dir=output) as scratch:
@@ -165,83 +178,28 @@ def sign(inputs, output, header, proof, windows, version):
                 "-clcerts", "-nodes", "-out", pem, input=(cert["password"] + "\n").encode())
             run(OPENSSL, "cms", "-sign", "-binary", "-nodetach", "-md", "sha256",
                 "-signer", pem, "-in", manifest, "-outform", "DER", "-out", proof)
-            results.append(sign_update([*results, windows], version, pem, output))
+            update_key = private / "update.pem"
+            update_key.write_bytes(update)
+            results.append(sign_update([*results, windows], version, update_key, output))
         finally:
             run("security", "delete-keychain", chain)
             run("security", "list-keychains", "-d", "user", "-s", *previous)
+
     return results
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("run_id", type=int, nargs="?")
-    parser.add_argument("--candidate", action="store_true")
-    args = parser.parse_args()
-    os.umask(0o077)
-    os.chdir(ROOT)
-    if not OPENSSL:
-        raise SystemExit("Install Homebrew OpenSSL 3")
-    sha = read("git", "rev-parse", "HEAD")
-    version = (ROOT / "ictrek.app/VERSION").read_text().strip()
-    if args.candidate:
-        version = read("bash", "ictrek.app/scripts/update_version.sh", "--dry-run")
-    ref = "main" if args.candidate else "vos-zcode-v" + version
-    if read("git", "status", "--porcelain") or read("git", "rev-parse", ref) != sha:
-        raise SystemExit("Use the clean checkout matching the requested release")
-    if args.candidate and not args.run_id:
-        parser.error("Specify a candidate workflow run ID")
-    run_id = str(args.run_id or "")
-    for _ in range(36):
-        if run_id:
-            break
-        runs = json.loads(github("run", "list", "--workflow", "vos-release.yml", "--commit", sha,
-                                "--event", "push", "--json", "databaseId,headBranch"))
-        run_id = next((str(row["databaseId"]) for row in runs if row["headBranch"] == ref), "")
-        if not run_id:
-            time.sleep(5)
-    if not run_id:
-        raise SystemExit("No matching release workflow found")
-    print("Waiting for GitHub Actions run", run_id, flush=True)
-    while True:
-        job = json.loads(read("gh", "api", f"repos/{REPO}/actions/runs/{run_id}"))
-        if (job["head_sha"] != sha or job["head_branch"] != ref or
-                job["path"] != ".github/workflows/vos-release.yml" or
-                job["event"] != ("workflow_dispatch" if args.candidate else "push")):
-            raise SystemExit("Unexpected release source")
-        if job["conclusion"] and job["conclusion"] != "success":
-            raise SystemExit("Build did not succeed")
-        jobs = json.loads(read("gh", "api", job["jobs_url"]))["jobs"]
-        if any(j["conclusion"] in ("failure", "cancelled") for j in jobs):
-            raise SystemExit("A release job failed or was cancelled")
-        if all(any(j["name"] == name and j["conclusion"] == "success" for j in jobs)
-               for name in ("ViviCode mac arm64", "ViviCode mac x64", "ViviCode win x64")):
-            if args.candidate or any(j["name"] == "vos-package" and j["conclusion"] == "success" for j in jobs):
-                break
-        time.sleep(20)
-    attempt = job["run_attempt"]
-    output = BUILD / version / f"mac-{run_id}-{attempt}"
-    output.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=output) as temp:
-        work = Path(temp)
-        inputs = [prepare(run_id, version, arch, work) for arch in ("arm64", "x64")]
-        proof = work / f"mac-{run_id}-{attempt}.cms"
-        github("run", "download", run_id, "--name", "desktop-win-x64", "--dir", work / "windows")
-        windows = work / "windows" / f"ViviCode-{version}-win-x64.exe"
-        if not windows.is_file():
-            raise SystemExit("Missing Windows installer")
-        assets = sign(inputs, work, f"{REPO} {sha} {run_id} {attempt} {version}", proof, windows, version)
-        if not args.candidate:
-            tag = "v" + version
-            if github("release", "view", tag, "--json", "isDraft", "--jq", ".isDraft") != "true":
-                raise SystemExit("Expected the paired draft release")
-            github("release", "upload", tag, *assets, "--clobber")
-            github("release", "upload", tag, proof, "--clobber")
-        else:
-            for asset in [*assets, proof]:
-                shutil.move(asset, output / asset.name)
-            print("Verified candidate assets:", output)
-
-
-
 if __name__ == "__main__":
-    main()
+    version, credentials, update = release_inputs()
+    dest = Path("signed")
+    dest.mkdir()
+    run_id = os.environ["GITHUB_RUN_ID"]
+    attempt = os.environ["GITHUB_RUN_ATTEMPT"]
+    header = f"{os.environ['GITHUB_REPOSITORY']} {os.environ['GITHUB_SHA']} {run_id} {attempt} {version}"
+    windows = Path("unsigned/desktop-win-x64") / f"ViviCode-{version}-win-x64.exe"
+    with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as scratch:
+        work = Path(scratch)
+        inputs = [prepare(version, arch, work) for arch in ("arm64", "x64")]
+        proof = work / f"mac-{run_id}-{attempt}.cms"
+        assets = sign(inputs, work, header, proof, windows, version, credentials, update)
+        for asset in [*assets, proof]:
+            shutil.move(asset, dest / asset.name)

@@ -260,6 +260,18 @@ node dist/zcode/debug/zcode/bin/zcode.mjs --web \
 
 ### ViviCode desktop
 
+Run `ictrek.app/scripts/update_version.sh` to release. Only a release tag on main
+can access the `macos-release` GitHub environment. A dedicated macOS job imports
+the Vivibit Inc. Developer ID into a temporary keychain, signs both architectures,
+checks Apple notarization and signs the update manifest with an independent key.
+The publishing job verifies the signed downloads before publishing the paired
+desktop and VOS release. Windows installers are unsigned. No local Mac is needed.
+When renewing the certificate, update its SHA-256 pin in the signing and verification scripts.
+
+旧版桌面用户需从 GitHub Releases 手动下载安装一次。此后可正常检查更新。
+Existing desktop users must install once from GitHub Releases to switch update keys.
+VOS updates and public APIs are unchanged.
+
 The fork’s desktop packages run on macOS and Windows. ViviCode and the VOS
 edition of ZCode ship together from the same tag and source revision.
 See the [ViviCode guide](docs/desktop/vivicode-vos.md) for LAN hosts,

@@ -6,13 +6,15 @@ import { pipeline } from 'node:stream/promises';
 const releases = 'https://github.com/ictrektech/ViviCode/releases/';
 const publicKey = `
 -----BEGIN PUBLIC KEY-----
-MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAz1GwuJeAr1JU7AO9acoi
-ElC6Ztg/QcDKFRCCCbp+38qwVe/Z/oz2MxhWssOXofB7SJdJzD2uHqhRdN6JU0Rm
-Nn1GoJlJZY/PPw8Z/c1wDdgfl3AEL4P4A6xhS7ve08z//L4eL/tvbgBxYozRoTRc
-xWkmq+hXZd4k6mNBLBrAcQvB6CJmLjjml1h+zgefVIEBry4tomjkgK6NC0K7aQlU
-Q0+EhOQlzw2X5Lm/R+02DAi8QvLt0zszWBWRpdWFzOlIYPTjj1dWInVK0cYmhGwA
-c1cSA19ldeOCnz9Ht5zvDyXVsFxxhEeAPyZMj2jWm1joVNToZhhRJ46jxt2w9xMb
-XwIDAQAB
+MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAs+z6gsaNsuXJe44jwZaX
++oVEBEpuEnz5OZzO4DlB44aO7VPCyJksf+4Y8fdYknHWeShG5+3NdmltYg2F8Ug3
+Pie7ltxmQTMUzC5gQez+BPrOYAfNY8ON81fhMidxeaExdbQCmFoRBl4s8EWa8U/+
+dk/sHPLAzI1Z4iCEyO3bOu1agl2VobSoRjb0a458dgOA2hpGvBgDn+9nzA1lVXyz
+LlvMTxu5c4LkegHtHM9ZUztlciLin9EJRI6ikWUtGtcJH0oNDyLTrMae9LQuV2iQ
+K+XQtX7RrM/wmMXWuE4zZgBLyEOwL+oVIRPx9mciM6EUR8sb4eXEUOYTdfZIH5RD
+ctjoq+0nbAtJcJTmlPBqqibHVGkTDnBgBC8x5BMIwc86gCUAyFkBIvyUUXcHy5e+
+lMiiagAb+1hzhIVhqHyUUPsGav0gNBP9JZgvx+ZADz47noNL2OBxzTsHX1xAP6EU
+Rtdu5XPU406MWuyAOdKQ5F5OylyvpKFugl6CHfYlJhXzAgMBAAE=
 -----END PUBLIC KEY-----
 `.trim();
 

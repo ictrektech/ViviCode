@@ -52,10 +52,6 @@ for tag in "$trigger" "$public"; do
     exit 1
   fi
 done
-[[ "$(uname -s)" == Darwin && -r "$HOME/.apple.json" ]] || {
-  echo "Start the paired release on the signing Mac with ~/.apple.json" >&2
-  exit 1
-}
 if $reuse; then
   for target in amd arm; do
     python3 ictrek.app/scripts/release_images.py read "$target" "$image_version"
@@ -67,4 +63,3 @@ git add ictrek.app/VERSION ictrek.app/IMAGE_VERSION
 git commit -m "chore: release zcode $version for VOS"
 git tag "$trigger"
 git push --atomic origin HEAD "refs/tags/$trigger"
-python3 packages/desktop/scripts/sign-vivicode.py
