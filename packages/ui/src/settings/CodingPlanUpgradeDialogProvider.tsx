@@ -17,6 +17,7 @@ import {
   useCodingPlanEntryPlanList,
   type CodingPlanEntryInventory,
 } from "@/hooks/useCodingPlanEntryPlanList.js";
+import { useZCodeStoreWithDefault } from "@/store/StoreProvider.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
 import { reportCodingPlanUpgradeClick } from "@/lib/codingPlanFunnelTelemetry.js";
 
@@ -32,7 +33,9 @@ const CodingPlanUpgradeDialogContext = createContext<CodingPlanUpgradeDialogCont
   null,
 );
 
-export function CodingPlanUpgradeDialogProvider({ children }: { children: ReactNode }) {
+export function CodingPlanUpgradeDialogProvider({ children, requireAccount }: { children: ReactNode; requireAccount?: boolean }) {
+  const needsLogin = useZCodeStoreWithDefault((state) => !state.user, false);
+  const login = useZCodeStoreWithDefault((state) => state.requestLoginEntry, undefined);
   const platform = usePlatform();
   const inventory = useCodingPlanEntryPlanList();
   const inventoryRef = useRef(inventory);
@@ -50,6 +53,10 @@ export function CodingPlanUpgradeDialogProvider({ children }: { children: ReactN
       // 所有入口统一守卫；查询完成后不自动重放之前被拦截的点击。
       const { status, entryPlanList } = inventoryRef.current;
       if (observation?.signal.aborted) return false;
+      if (requireAccount && needsLogin) {
+        if (!observation) login?.(undefined, "app-login");
+        return false;
+      }
       if (status !== "ready") {
         if (observation && status === "error") inventoryRef.current.retry();
         return false;
@@ -82,7 +89,7 @@ export function CodingPlanUpgradeDialogProvider({ children }: { children: ReactN
       setOpenVersion((version) => version + 1);
       return true;
     },
-    [platform],
+    [platform, requireAccount, needsLogin, login],
   );
   const value = useMemo(
     () => ({ openCodingPlanUpgrade, inventory }),

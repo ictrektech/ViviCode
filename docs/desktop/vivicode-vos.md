@@ -68,3 +68,7 @@ Choose **Check for updates** in the app or Help menu. ViviCode checks signed Git
 ## Desktop agent boundary
 
 The local Bots service owns desktop IM bindings, tasks and model selection without a VOS host. The hosts manager never launches a second ZCode workspace. Host-specific mentions must resolve using the selected host's identity in the current conversation, and fail closed when that host is removed.
+
+### 可选登录与电脑控制
+
+启动时直接进入工作区。点击左下角账户菜单中的「登录」可使用官方账号。未登录时点击升级套餐，先登录再重新打开套餐页。取消登录可回到工作区。电脑控制在完全访问模式下沿用会话权限，系统授权仍由操作系统管理。仅影响桌面端，VOS API 不变。

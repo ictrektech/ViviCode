@@ -60,7 +60,12 @@ export async function runPluginHostCommand(ctx: RunContext, argv: string[]): Pro
       process.env[ZCODE_CUA_BROKER_SOCKET_ENV_KEY] = capturedBrokerCredentials.socket;
     }
     try {
-      await module.main();
+      if (capturedBrokerCredentials.socket === "vivicode-open-source") {
+        // The launch check above consumed authority. Never restore it into the worker environment.
+        await module.main({ verifiedOpenCuaHost: true });
+      } else {
+        await module.main();
+      }
     } finally {
       process.argv = originalArgv;
       if (originalBrokerSocket === undefined) {

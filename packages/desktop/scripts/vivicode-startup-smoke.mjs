@@ -1,3 +1,4 @@
+import { verifyComputerUse } from "./vivicode-cua-smoke.mjs";
 import { mkdir, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
@@ -83,6 +84,10 @@ try {
   if (await login.isVisible()) throw new Error("Official login blocked empty-profile startup");
   await page.getByTestId("login-trigger").click({ timeout: 15000 });
   await page.getByTestId("login-menu-item").click({ timeout: 15000 });
+  await login.waitFor({ state: "visible", timeout: 15000 });
+  await page.getByTestId("dismiss-optional-login").click({ timeout: 15000 });
+  await workspace.waitFor({ state: "visible", timeout: 15000 });
+  await page.getByTestId("task-settings-button").click({ timeout: 15000 });
   await page.getByTestId("settings-page").waitFor({ state: "visible", timeout: 15000 });
   if (await login.isVisible()) throw new Error("Model settings redirected to official login");
   if (process.platform === "darwin") {
@@ -120,6 +125,7 @@ try {
   await page.getByTestId("model-provider-base-url-input").first().waitFor({ timeout: 15000 });
   if (await login.isVisible()) throw new Error("Custom provider setup required an official account");
   console.log("Preset and custom provider setup available without a VOS host");
+  await verifyComputerUse(process.argv[2], home);
   console.log("Empty profile entered workspace and opened model settings without Z.AI login");
 } catch (error) {
   if (child) {

@@ -389,7 +389,7 @@ function requestSessionKey(meta: NodeReplRequestMeta): string {
 
 export { installNodeReplProcessGuards, installNodeReplShutdownTriggers };
 
-export async function main(): Promise<void> {
+export async function main(options?: { verifiedOpenCuaHost?: boolean }): Promise<void> {
   setNodeReplMcpProcessTitle();
   const runtimes = new Set<NodeReplMcpRuntime>();
   // 官方 plugin host 在 main() 返回后会清除短暂恢复的 Helper 凭据，而
@@ -397,7 +397,10 @@ export async function main(): Promise<void> {
   // process.env，必然得到空值，导致 node_repl 永久把 Computer Use 判为 unavailable。
   // 这里在 main() 生命周期内先捕获 runtime；Worker 只收到二次 bridge token，
   // 不会接触 Helper 的原始 socket/token。
-  const computerUseRuntime = captureComputerUseRuntimeFromEnvironment();
+  const computerUseRuntime = captureComputerUseRuntimeFromEnvironment(
+    process.env,
+    options?.verifiedOpenCuaHost,
+  );
   const handle = serveStdio(
     () => {
       const runtime = createNodeReplMcpRuntime({ cuaRuntime: computerUseRuntime });
@@ -449,11 +452,13 @@ if (!isMainThread && isWorkerCallData(workerData)) {
 
 export function captureComputerUseRuntimeFromEnvironment(
   env: NodeJS.ProcessEnv = process.env,
+  verifiedOpenCuaHost = false,
 ): ComputerUseRuntime | undefined {
   const socketPath = env[BROKER_SOCKET_ENV]?.trim();
   if (!socketPath) return undefined;
   if (socketPath === "vivicode-open-source") {
-    if (env.ZCODE_CUA_NODE_REPL_HOST !== "1" || !env.ZCODE_CUA_PLUGIN_AUTHORITY?.trim()) return undefined;
+    if (env.ZCODE_CUA_NODE_REPL_HOST !== "1") return undefined;
+    if (!verifiedOpenCuaHost && !env.ZCODE_CUA_PLUGIN_AUTHORITY?.trim()) return undefined;
     try {
       import.meta.resolve("@trycua/cua-driver");
     } catch {

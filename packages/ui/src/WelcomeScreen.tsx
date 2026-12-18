@@ -133,6 +133,7 @@ const LOGIN_TERMS_URL = "https://zcode.z.ai/terms";
 const LOGIN_PRIVACY_URL = "https://zcode.z.ai/privacy";
 
 interface WelcomeScreenProps {
+  allowCancel?: boolean;
   onComplete: (reason: LoginCompleteReason) => void | Promise<void>;
 }
 
@@ -159,7 +160,7 @@ export function resolveLoginRegionForSystemLanguage(
     : "domestic";
 }
 
-export function WelcomeScreen({ onComplete }: WelcomeScreenProps) {
+export function WelcomeScreen({ onComplete, allowCancel }: WelcomeScreenProps) {
   const { intl } = useZCodeIntl();
   const platform = usePlatform();
   return (
@@ -172,7 +173,7 @@ export function WelcomeScreen({ onComplete }: WelcomeScreenProps) {
       <div className="relative z-10 flex h-dvh flex-col items-center overflow-y-auto px-4 pb-6 pt-14 sm:px-6">
         <div className="flex w-full flex-1 shrink-0 items-center justify-center py-6">
           <section className="flex w-full max-w-sm shrink-0 flex-col gap-7 rounded-2xl bg-background p-8 text-ui-base/relaxed shadow-md sm:p-10">
-            <LoginPanel active onComplete={onComplete} />
+            <LoginPanel active allowCancel={allowCancel} onComplete={onComplete} />
           </section>
         </div>
         <footer className="pointer-events-none flex shrink-0 flex-col items-center gap-2 text-center text-ui-xs text-foreground-subtle">
@@ -206,6 +207,7 @@ export function WelcomeScreen({ onComplete }: WelcomeScreenProps) {
 }
 
 interface LoginPanelProps {
+  allowCancel?: boolean;
   active: boolean;
   onComplete: (reason: LoginCompleteReason) => void | Promise<void>;
 }
@@ -229,7 +231,7 @@ export function shouldCompleteLoginFromExistingUser(params: {
   return params.hasUser && !params.attempt;
 }
 
-export function LoginPanel({ active, onComplete }: LoginPanelProps) {
+export function LoginPanel({ active, onComplete, allowCancel }: LoginPanelProps) {
   const { intl } = useZCodeIntl();
   const platform = usePlatform();
   const {
@@ -683,6 +685,23 @@ export function LoginPanel({ active, onComplete }: LoginPanelProps) {
           </div>
         )}
       </div>
+      {allowCancel && (
+        <button
+          type="button"
+          className="text-ui-sm text-foreground-subtle hover:text-foreground"
+          data-testid="dismiss-optional-login"
+          onClick={() => {
+            if (status === "waiting") void cancel(pendingProvider ?? undefined);
+            finishActiveLoginEntryAttempt("cancelled");
+            clearLoginEntryRequest();
+            reset();
+            setOAuthError(null);
+            void onComplete("skip");
+          }}
+        >
+          {intl.formatMessage({ id: "common.cancel" })}
+        </button>
+      )}
     </>
   );
 }

@@ -286,6 +286,10 @@ Saving, removing or refreshing a host triggers chat model discovery immediately.
 
 In a local Mac workspace, open **Settings → Computer Use**. Choose **Open Accessibility Settings** or **Open Screen Recording** and review ViviCode in System Settings. Status refreshes when you return. Quit and reopen ViviCode if macOS requests it. Opening the pane grants no permission and does not change VOS APIs or host access.
 
+在本地会话选择「完全访问」后，电脑控制可连续操作。切回「变更前确认」后重新按会话规则询问。系统授权仍然有效。官方套餐用户从左下角账户菜单点「登录」，完成浏览器授权后再打开「升级套餐」。取消可返回工作区，本机模型和 VOS 主机无需官方账号。此操作不改变 VOS API。
+
+In a local session, Full Access allows consecutive Computer Use calls. Switching back restores session prompts. OS permissions still apply. Select Login in the account menu at bottom left, authorize in the browser, then reopen Upgrade Plan. Cancel returns to the workspace. Local models and VOS hosts do not require an official account. The VOS API is unchanged.
+
 ### ViviCode 更新 / Desktop updates
 
 在桌面应用菜单或帮助菜单选择「检查更新」。ViviCode 从 GitHub 正式版读取签名清单，直连失败时经 ghfast.top、gh-proxy.com 依次重试。下载并校验后可打开安装包或查看文件。已有旧版没有此入口时，请先从 [GitHub Releases](https://github.com/ictrektech/ViviCode/releases/latest) 安装新版。VOS 应用仍通过应用商店更新。

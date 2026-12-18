@@ -914,6 +914,18 @@ describe("PermissionService mode policy", () => {
     });
   });
 
+  it("allows consecutive computer calls only while full access is selected", () => {
+    const service = new PermissionService();
+    const capability = { ...mcpCapability, permissionCapabilityGroup: "official_cua" as const };
+    for (const mode of ["build", "yolo", "yolo", "build"] as const) {
+      const result = service.checkPermission(
+        { input: {}, mode, riskLevel: "medium", toolName: "mcp__node_repl__js" },
+        capability,
+      );
+      expect(result.decision).toBe(mode === "yolo" ? "allow" : "ask");
+    }
+  });
+
   it("shares an official CUA project rule only with authority-verified CUA tools", () => {
     const service = new PermissionService();
     const rules = {

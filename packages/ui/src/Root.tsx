@@ -180,7 +180,7 @@ export function Root(props: RootProps) {
                       <AssistantCodeCommentFeatureProvider
                         enabled={props.assistantCodeCommentCardsEnabled}
                       >
-                        <CodingPlanUpgradeDialogProvider>
+                        <CodingPlanUpgradeDialogProvider requireAccount={props.isDesktop && props.optionalOfficialLogin}>
                           <RewardsProvider desktop={props.isDesktop === true}>
                             <RequestSecurityHost />
                             <MarketingTouchProvider desktop={props.isDesktop === true}>
@@ -1265,7 +1265,7 @@ function RootInner({
     if (!loginEntryRequest) {
       return;
     }
-    if (optionalOfficialLogin) {
+    if (optionalOfficialLogin && !isDesktop) {
       setPendingSettingsSectionIntent("modelProvider");
       tabStoreApi.getState().openSettingsTab();
       return;
@@ -1273,16 +1273,16 @@ function RootInner({
     // 登录入口已从模态弹窗收敛为 WelcomeScreen。
     // provider 连接请求仍要先退出首次启动引导语义，避免连接完成后误创建默认 workspace。
     setWelcomeScreenOpenReason("provider-request");
-  }, [loginEntryRequest, optionalOfficialLogin, tabStoreApi]);
+  }, [loginEntryRequest, isDesktop, optionalOfficialLogin, tabStoreApi]);
 
   const handleOpenLoginEntry = useCallback(() => {
-    if (optionalOfficialLogin) {
+    if (optionalOfficialLogin && !isDesktop) {
       setPendingSettingsSectionIntent("modelProvider");
       tabStoreApi.getState().openSettingsTab();
       return;
     }
     setWelcomeScreenOpenReason("manual-login");
-  }, [optionalOfficialLogin, tabStoreApi]);
+  }, [isDesktop, optionalOfficialLogin, tabStoreApi]);
   const handleWelcomeScreenComplete = useCallback(
     async (reason: LoginCompleteReason) => {
       await refreshAppSettings();
@@ -1566,7 +1566,7 @@ function RootInner({
         {requestSecurityBridgeNode}
         {remoteConnectionDialog}
         {directoryBrowserDialog}
-        <WelcomeScreen onComplete={handleWelcomeScreenComplete} />
+        <WelcomeScreen allowCancel={isDesktop && optionalOfficialLogin} onComplete={handleWelcomeScreenComplete} />
       </RootShell>
     );
   }

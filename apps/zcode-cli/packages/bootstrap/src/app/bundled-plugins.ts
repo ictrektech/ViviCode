@@ -24,6 +24,7 @@ import {
 } from "./official-plugin-cache-fs.js";
 import {
   OFFICIAL_PLUGIN_DEFINITIONS,
+  OFFICIAL_NODE_REPL_HOST_PLUGIN_NAME,
   type OfficialPluginDefinition,
 } from "./official-plugin-definitions.js";
 import {
@@ -523,14 +524,47 @@ function resolveSeaSeedSource(): OfficialPluginSeedSource | undefined {
   };
 }
 
+// Only packaged desktop hosts ship a closed, platform-specific dependency tree.
+function withDesktopCuaAssets(
+  base: OfficialPluginDefinition,
+  identity?: string,
+): OfficialPluginDefinition {
+  if (base.name !== OFFICIAL_NODE_REPL_HOST_PLUGIN_NAME || !identity) return base;
+  let platform: unknown;
+  try {
+    platform = JSON.parse(identity).viviCuaPlatform;
+  } catch {
+    return base;
+  }
+  if (typeof platform !== "string" || !/^(darwin-(arm64|x64)|win32-(arm64|x64)-msvc|linux-(arm64|x64)-gnu)$/.test(platform)) return base;
+  const sdk = platform.startsWith("win32")
+    ? "cua_driver_sdk.dll"
+    : platform.startsWith("darwin") ? "libcua_driver_sdk.dylib" : "libcua_driver_sdk.so";
+  return {
+    ...base,
+    runtimeTopLevelPaths: ["node_modules"],
+    requiredSeedPaths: [
+      ...(base.requiredSeedPaths ?? []),
+      "node_modules/@trycua/cua-driver/dist/index.js",
+      "node_modules/@ubjs/core/package.json",
+      "node_modules/@ubjs/node/index.js",
+      `node_modules/@ubjs/node-${platform}/uniffi-runtime-napi.${platform}.node`,
+      `node_modules/@trycua/cua-driver-${platform}/cua_driver_node_runtime.node`,
+      `node_modules/@trycua/cua-driver-${platform}/${sdk}`,
+    ],
+  };
+}
+
 async function resolveFilesystemSeedSource(
   signal: AbortSignal,
 ): Promise<OfficialPluginSeedSource | undefined> {
   const plugins: OfficialPluginSeedPluginSource[] = [];
-  for (const definition of OFFICIAL_PLUGIN_DEFINITIONS) {
+  for (const base of OFFICIAL_PLUGIN_DEFINITIONS) {
     signal.throwIfAborted();
-    const rootPath = await resolveFilesystemPluginRoot(definition, signal);
+    const rootPath = await resolveFilesystemPluginRoot(base, signal);
     if (!rootPath) continue;
+    const buildIdentity = await readOfficialPluginBuildIdentity(rootPath, base, signal);
+    const definition = withDesktopCuaAssets(base, buildIdentity);
     // Desktop 每次重开都全量读源文件算 SHA 会放大慢 IO；资源更新改由发布版本负责。
     const missingSeedPaths: string[] = [];
     for (const path of definition.requiredSeedPaths ?? []) {
@@ -545,7 +579,7 @@ async function resolveFilesystemSeedSource(
           sourcePath: join(rootPath, ".zcode-plugin", "plugin.json"),
         },
       ],
-      buildIdentity: await readOfficialPluginBuildIdentity(rootPath, definition, signal),
+      buildIdentity,
       missingSeedPaths,
       rootPath,
     });

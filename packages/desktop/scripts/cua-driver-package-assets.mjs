@@ -40,7 +40,9 @@ import {
   readdirSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
 
 /** 目录总字节数。只用于把体积写进构建日志（用户需要知道安装包会变大多少）。 */
@@ -155,6 +157,17 @@ export function stageCuaDriverIntoBundledAgents({ lookupRoots, glmDir, targetPla
     staged.push({ packageName, source, target, size: directorySize(target) });
   }
 
+  const dist = resolve(nodeModulesDir, "../dist");
+  const identity = join(dist, "build-identity.json");
+  if (existsSync(identity)) {
+    const hash = createHash("sha256").update(readFileSync(join(dist, "mcp/server.js")));
+    for (const { target } of staged) hash.update(readFileSync(join(target, "package.json")));
+    writeFileSync(identity, JSON.stringify({
+      ...JSON.parse(readFileSync(identity, "utf8")),
+      viviCuaPlatform: triple,
+      viviCuaRevision: hash.digest("hex"),
+    }) + "\n");
+  }
   return { staged, triple, nodeModulesDir };
 }
 
