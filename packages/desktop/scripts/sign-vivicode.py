@@ -13,7 +13,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[3]
-REPO = "ictrektech/ZCode"
+REPO = "ictrektech/ViviCode"
 BUILD = Path.home() / "dev/build/ZCode"
 OPENSSL = shutil.which("openssl", path="/opt/homebrew/bin:/usr/local/bin")
 

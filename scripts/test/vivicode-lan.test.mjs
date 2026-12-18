@@ -237,7 +237,7 @@ test("ViviCode checks signed GitHub versions and retries failed downloads withou
   assert.equal(await readFile(file, "utf8"), "verified");
   assert.equal(calls.length, 4);
   for (const index of [0, 2]) {
-    assert.ok(calls[index].startsWith("https://github.com/ictrektech/ZCode/releases/"));
+    assert.ok(calls[index].startsWith("https://github.com/ictrektech/ViviCode/releases/"));
     assert.equal(calls[index + 1], "https://ghfast.top/" + calls[index]);
   }
   const backup = await latest(async (url) => url.startsWith("https://gh-proxy.com/https://github.com/")

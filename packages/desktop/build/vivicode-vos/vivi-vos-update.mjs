@@ -3,7 +3,7 @@ import { createWriteStream } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 
-const releases = 'https://github.com/ictrektech/ZCode/releases/';
+const releases = 'https://github.com/ictrektech/ViviCode/releases/';
 const publicKey = `
 -----BEGIN PUBLIC KEY-----
 MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAz1GwuJeAr1JU7AO9acoi
