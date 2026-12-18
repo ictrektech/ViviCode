@@ -146,6 +146,13 @@ jobs:
           trap 'rm -rf "$stage"' EXIT
           ditto -x -k "packages/desktop/dist/ViviCode-$PACKAGE_VERSION-mac-$TARGET_ARCH.zip" "$stage"
           node packages/desktop/scripts/vivicode-startup-smoke.mjs "$stage/ViviCode.app/Contents/MacOS/ViviCode"
+      - name: Save empty-profile guide screenshots
+        if: matrix.platform == 'mac' && matrix.arch == 'arm64'
+        uses: actions/upload-artifact@v6
+        with:
+          name: vivicode-guide
+          path: ${{ runner.temp }}/guide/*.png
+          retention-days: 3
       - name: Verify unpacked Windows ViviCode starts without an official account
         if: matrix.platform == 'win'
         shell: pwsh

@@ -1,28 +1,37 @@
 import { Client } from "@modelcontextprotocol/client";
-import { readdir } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdir, readdir } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 // Use the installed cache and CLI. Loading the driver from the checkout misses packaging bugs.
-export async function verifyComputerUse(executable, home) {
+export async function verifyComputerUse(executable, profile) {
   const glm = resolve(dirname(executable), process.platform === "darwin" ? "../Resources/glm" : "resources/glm");
-  const deadline = Date.now() + 45000;
-  let server, client;
-  while (Date.now() < deadline) {
-    const files = (await readdir(home, { recursive: true })).map(path => path.split(sep).join("/"));
-    server = files.find(path => /\/node-repl-host\/[^/]+\/dist\/mcp\/server\.js$/.test(path));
-    client = files.find(path => /\/computer-use\/[^/]+\/scripts\/computer-use-client\.mjs$/.test(path));
-    if (server && client) break;
-    await new Promise(done => setTimeout(done, 500));
-  }
+  // Empty profiles need not start an agent until their first chat. Ask the packaged
+  // CLI to perform its normal seed without relying on an unrelated UI interaction.
+  const home = join(profile, "computer-use-check");
+  await mkdir(home, { recursive: true });
+  const env = {
+    PATH: process.env.PATH,
+    HOME: home,
+    USERPROFILE: home,
+    ZCODE_DATA_BASE_DIR: home,
+    ZCODE_HOME: join(home, ".zcode"),
+    ...(process.platform === "win32" ? { SystemRoot: process.env.SystemRoot, TEMP: home, TMP: home } : {}),
+  };
+  execFileSync(process.execPath, [join(glm, "zcode.cjs"), "plugins", "list", "--json"], {
+    cwd: home, env, timeout: 60000, stdio: ["ignore", "ignore", "inherit"],
+  });
+  const files = (await readdir(home, { recursive: true })).map(path => path.split(sep).join("/"));
+  const server = files.find(path => /\/node-repl-host\/[^/]+\/dist\/mcp\/server\.js$/.test(path));
+  const client = files.find(path => /\/computer-use\/[^/]+\/scripts\/computer-use-client\.mjs$/.test(path));
   if (!server || !client) throw new Error("Missing cached Computer Use or node-repl host");
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [join(glm, "zcode.cjs"), "__zcode-plugin-host", join(home, server)],
     cwd: home,
     env: {
-      PATH: process.env.PATH,
-      HOME: home,
+      ...env,
       ZCODE_PLUGIN_ID: "computer-use@zcode-plugins-official",
       ZCODE_CUA_PLUGIN_ROOT: resolve(home, client, "../.."),
       ZCODE_CUA_NODE_REPL_HOST: "1",

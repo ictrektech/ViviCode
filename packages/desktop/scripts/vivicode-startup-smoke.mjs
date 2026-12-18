@@ -90,6 +90,29 @@ try {
   await page.getByTestId("task-settings-button").click({ timeout: 15000 });
   await page.getByTestId("settings-page").waitFor({ state: "visible", timeout: 15000 });
   if (await login.isVisible()) throw new Error("Model settings redirected to official login");
+  if (process.env.TARGET_ARCH === "arm64" && process.platform === "darwin") {
+    // Only the isolated empty profile is captured. Never start OAuth or fill credentials.
+    for (const locale of ["zh-CN", "en-US"]) {
+      const capture = async name => {
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: join(process.env.RUNNER_TEMP, "guide", locale + "-" + name + ".png") });
+      };
+      await page.getByTestId("settings-section-nav-general").click({ timeout: 10000 });
+      await page.getByTestId("settings-locale-select-trigger").click({ timeout: 10000 });
+      await page.getByTestId("settings-locale-select-item-" + locale).click({ timeout: 10000 });
+      await page.getByTestId("settings-section-nav-computerUse").click({ timeout: 10000 });
+      await capture("control");
+      await page.getByTestId("settings-back-button").click({ timeout: 10000 });
+      await page.getByTestId("login-trigger").click({ timeout: 10000 });
+      await page.getByTestId("login-menu-item").waitFor({ timeout: 10000 });
+      await capture("account");
+      await page.getByTestId("login-menu-item").click({ timeout: 10000 });
+      await login.waitFor({ state: "visible", timeout: 15000 });
+      await capture("login");
+      await page.getByTestId("dismiss-optional-login").click({ timeout: 10000 });
+      await page.getByTestId("task-settings-button").click({ timeout: 10000 });
+    }
+  }
   if (process.platform === "darwin") {
     const status = await page.evaluate(() => window.zcode.executeDesktopCommand("getMacControlPermissions"));
     if (!["granted", "denied"].includes(status?.accessibility) ||
@@ -117,8 +140,8 @@ try {
     }
     console.log("macOS permission status and both System Settings links passed");
     await page.bringToFront();
-    await page.getByTestId("settings-section-nav-modelProvider").click({ timeout: 15000 });
   }
+  await page.getByTestId("settings-section-nav-modelProvider").click({ timeout: 15000 });
   await page.getByTestId("model-provider-add-provider-button").click({ timeout: 15000 });
   await page.getByTestId(/^model-provider-template-item-(?!custom$).+/).first().waitFor({ timeout: 15000 });
   await page.getByTestId("model-provider-template-item-custom").click({ timeout: 15000 });
