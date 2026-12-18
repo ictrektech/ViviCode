@@ -27,6 +27,10 @@
             <label><span id="ssh-auth-label"></span><select name="sshAuth">
               <option id="ssh-none" value="later"></option><option id="ssh-pass" value="password"></option><option id="ssh-key" value="key"></option>
             </select></label>
+            <div id="key-field" hidden>
+              <button id="choose-key" type="button"></button>
+              <span id="key-name" role="status"></span>
+            </div>
             <label id="secret-field" hidden><span id="secret-label"></span><input type="password" name="sshSecret" autocomplete="new-password"></label>
             <label id="remember-field" hidden><span id="remember-label"></span><input type="checkbox" name="remember"></label>
             <datalist id="ssh-users"><option value="ictrek"></option><option value="vivibit"></option></datalist>

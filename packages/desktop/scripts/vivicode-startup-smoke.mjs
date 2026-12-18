@@ -85,6 +85,35 @@ try {
   await page.getByTestId("login-menu-item").click({ timeout: 15000 });
   await page.getByTestId("settings-page").waitFor({ state: "visible", timeout: 15000 });
   if (await login.isVisible()) throw new Error("Model settings redirected to official login");
+  if (process.platform === "darwin") {
+    const status = await page.evaluate(() => window.zcode.executeDesktopCommand("getMacControlPermissions"));
+    if (!["granted", "denied"].includes(status?.accessibility) ||
+        !["granted", "denied", "unknown"].includes(status?.screenRecording)) {
+      throw new Error("Missing native macOS permission status");
+    }
+    await app.evaluate(({ shell }) => {
+      const open = shell.openExternal.bind(shell);
+      globalThis.openedPrivacyPanes = [];
+      shell.openExternal = async (url, options) => {
+        await open(url, options);
+        globalThis.openedPrivacyPanes.push(url);
+      };
+    });
+    await page.getByTestId("settings-section-nav-computerUse").click({ timeout: 15000 });
+    for (const [kind, pane] of [["accessibility", "Accessibility"], ["screen_recording", "ScreenCapture"]]) {
+      await page.bringToFront();
+      await page.getByTestId("mac-permission-" + kind).click({ timeout: 15000 });
+      const expected = "x-apple.systempreferences:com.apple.preference.security?Privacy_" + pane;
+      const until = Date.now() + 10000;
+      while (!await app.evaluate((_, url) => globalThis.openedPrivacyPanes.includes(url), expected)) {
+        if (Date.now() >= until) throw new Error("System Settings did not accept " + pane);
+        await page.waitForTimeout(200);
+      }
+    }
+    console.log("macOS permission status and both System Settings links passed");
+    await page.bringToFront();
+    await page.getByTestId("settings-section-nav-modelProvider").click({ timeout: 15000 });
+  }
   await page.getByTestId("model-provider-add-provider-button").click({ timeout: 15000 });
   await page.getByTestId(/^model-provider-template-item-(?!custom$).+/).first().waitFor({ timeout: 15000 });
   await page.getByTestId("model-provider-template-item-custom").click({ timeout: 15000 });

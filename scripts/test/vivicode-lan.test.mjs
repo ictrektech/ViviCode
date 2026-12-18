@@ -372,3 +372,28 @@ test("SSH requires per-command consent and rejects stale, cross-host or invalid 
   assert.deepEqual(calls, ["docker update --cpus 2 sample"]);
   connections.close();
 });
+
+test("saving and removing a VOS host wake chat discovery without waiting for a poll", async t => {
+  let hosts = [];
+  const relay = await startVosAsrBridge({
+    hosts: async () => hosts,
+    request: async () => Response.json({ models: [{ id: "auto", kind: "chat", endpoints: ["chat/completions"] }] }),
+  });
+  t.after(relay.close);
+  const list = revision => fetch(relay.origin + "/v1/chat/providers", {
+    headers: { authorization: "Bearer " + relay.key, "x-vivi-revision": revision },
+    signal: AbortSignal.timeout(3000),
+  });
+  const first = await list("");
+  assert.deepEqual((await first.json()).data, []);
+  const next = list(first.headers.get("x-vivi-revision"));
+  await new Promise(resolve => setTimeout(resolve, 80));
+  hosts = [{id:"33333333-3333-3333-3333-333333333333",name:"Lab",username:"alice",password:"fixture"}];
+  relay.invalidateModels();
+  const added = await next;
+  assert.equal((await added.json()).data[0].models[0].id, "auto");
+  hosts = [];
+  relay.invalidateModels();
+  const removed = await list(added.headers.get("x-vivi-revision"));
+  assert.deepEqual((await removed.json()).data, []);
+});

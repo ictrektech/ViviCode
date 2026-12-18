@@ -13,6 +13,7 @@ import {
   DesktopCommandIds,
   isRemoteWorkspaceIdentity,
   ZCODE_CUA_OFFICIAL_PLUGIN_ID,
+  ZCODE_PRODUCT_FLAVOR,
 } from "@zcode/shared";
 import { isCuaPermissionStatusAvailable, type CuaPermissionRestartOptions } from "@zcode/services";
 import { Button } from "@/components/ui/button.js";
@@ -68,7 +69,7 @@ export function ComputerUseSection({
   remoteTarget,
   localWorkspacePath,
 }: ComputerUseSectionProps) {
-  const { intl } = useZCodeIntl();
+  const { intl, locale } = useZCodeIntl();
   const services = useServices();
   const platform = usePlatform();
   const pluginManagementService = services.pluginManagementService;
@@ -97,8 +98,37 @@ export function ComputerUseSection({
   const path = supportsLocalMacWorkspace ? (localWorkspacePath ?? workspacePath) : null;
   // 展示只跟 settled：fresh 每次查询开始都会落回 false，跟着它渲染会让授权按钮的文案
   // 在「验证中…」与终态之间切换、宽度随之跳变。
-  const { status, settled, refresh } = useCuaPermissionStatus(path ?? null, workspaceIdentity);
-  const availableStatus = status && isCuaPermissionStatusAvailable(status) ? status : null;
+  // ViviCode uses the open-source driver, not the upstream signed Helper.
+  const nativeMac = supportsLocalMacWorkspace && ZCODE_PRODUCT_FLAVOR === "vivicode";
+  const helper = useCuaPermissionStatus(nativeMac ? null : path ?? null, workspaceIdentity);
+  const { status, refresh } = helper;
+  const settled = nativeMac || helper.settled;
+  type MacState = "granted" | "denied" | "unknown";
+  type MacPermissions = { accessibility: MacState; screenRecording: MacState };
+  const [nativeStatus, setNativeStatus] = useState<MacPermissions | null>(null);
+  useEffect(() => {
+    if (!nativeMac) return;
+    let generation = 0;
+    const query = async () => {
+      const current = ++generation;
+      try {
+        const result = await platform.executeDesktopCommand(DesktopCommandIds.GetMacControlPermissions);
+        if (current === generation) setNativeStatus(result as MacPermissions);
+      } catch {
+        if (current === generation) setNativeStatus(null);
+      }
+    };
+    const onFocus = () => void query();
+    onFocus();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      generation++;
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [nativeMac, platform]);
+  const availableStatus = nativeMac
+    ? nativeStatus
+    : status && isCuaPermissionStatusAvailable(status) ? status : null;
 
   // macOS 版本门槛：低版本系统上 Helper 被 LaunchServices -10825 拒启，表象是授权反复无响应。
   // 查询一次主进程判定（GetCuaOsSupport），低于地板时渲染提示卡并隐藏授权操作区。
@@ -368,6 +398,20 @@ export function ComputerUseSection({
   // 打开 macOS 系统设置引导用户授权指定权限（Accessibility / Screen Recording）。
   const openPermissionSettings = useCallback(
     async (initialPermission: CuaPermissionKind): Promise<void> => {
+      if (nativeMac) {
+        try {
+          await platform.executeDesktopCommand(
+            initialPermission === "accessibility"
+              ? DesktopCommandIds.OpenMacAccessibility
+              : DesktopCommandIds.OpenMacScreenRecording,
+          );
+        } catch {
+          toast(locale.startsWith("zh")
+            ? "请打开 macOS 系统设置 → 隐私与安全性，选择辅助功能或屏幕录制。"
+            : "Open System Settings → Privacy & Security → Accessibility or Screen Recording.");
+        }
+        return;
+      }
       if (
         typeof platform.openCuaPermissionOnboarding !== "function" ||
         activeOnboardingOperationIdRef.current ||
@@ -509,7 +553,7 @@ export function ComputerUseSection({
         }
       }
     },
-    [platform, path, services, workspaceIdentity, intl, applyPendingGrant, refresh],
+    [nativeMac, platform, path, services, workspaceIdentity, intl, locale, applyPendingGrant, refresh],
   );
 
   const onManualRestart = useCallback((): void => {
@@ -522,7 +566,7 @@ export function ComputerUseSection({
   }, [availableStatus?.accessibility]);
 
   const renderGrantDetail = (kind: CuaPermissionKind, labelId: string): ReactNode => {
-    if (typeof platform.openCuaPermissionOnboarding !== "function") return null;
+    if (!nativeMac && typeof platform.openCuaPermissionOnboarding !== "function") return null;
     return (
       <Button
         type="button"
@@ -531,6 +575,7 @@ export function ComputerUseSection({
         className="text-sky-500 hover:text-sky-600 dark:text-sky-400 dark:hover:text-sky-300"
         aria-label={intl.formatMessage({ id: labelId })}
         title={intl.formatMessage({ id: labelId })}
+        data-testid={`mac-permission-${kind}`}
         disabled={!settled}
         onClick={() => void openPermissionSettings(kind)}
       >
@@ -747,8 +792,8 @@ export function ComputerUseSection({
         />
       </SettingsGroupCard>
 
-      {/* CUA 未启用时隐藏下方权限配置，只留总开关，避免一堆禁用项。 */}
-      {cuaEnabled && supportsLocalMacWorkspace ? (
+      {/* 本机系统设置无需启动插件；原版 Helper 仅在启用后提供授权引导。 */}
+      {(nativeMac || cuaEnabled) && supportsLocalMacWorkspace ? (
         <>
           {/* macOS 版本低于 CUA Helper 承诺地板时，授权在低版本系统上无法完成
               （Helper 被 LaunchServices -10825 拒启），整卡替换为升级提示。 */}
@@ -783,7 +828,7 @@ export function ComputerUseSection({
                   availableStatus?.accessibility,
                 )}
                 detail={
-                  availableStatus?.accessibility === "granted"
+                  !nativeMac && availableStatus?.accessibility === "granted"
                     ? undefined
                     : availableStatus?.accessibility === "stale"
                       ? renderRestartDetail()
@@ -804,7 +849,7 @@ export function ComputerUseSection({
                   availableStatus?.screenRecording,
                 )}
                 detail={
-                  availableStatus?.screenRecording === "granted"
+                  !nativeMac && availableStatus?.screenRecording === "granted"
                     ? undefined
                     : renderGrantDetail(
                         "screen_recording",

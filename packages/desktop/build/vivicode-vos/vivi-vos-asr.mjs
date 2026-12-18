@@ -32,6 +32,13 @@ async function audioForm(req) {
 export async function startVosAsrBridge({ hosts, request }) {
   const key = randomBytes(32).toString('hex');
   const chat = createDesktopChatRoute(request);
+  // A change between reading the host list and the next poll must not get lost.
+  let revision = 0;
+  const pending = new Set();
+  function invalidateModels() {
+    revision++;
+    for (const wake of pending) wake();
+  }
   const readModels = async (host) => {
     const response = await request(host, routePrefix + '/api/v1/models');
     if (!response.ok) throw new Error('V-Scheduler model discovery failed.');
@@ -47,6 +54,23 @@ export async function startVosAsrBridge({ hosts, request }) {
       const anthropicRequest = /\/v1\/messages(?:\?|$)/u.test(req.url);
       if (req.headers.authorization !== 'Bearer ' + key && !(anthropicRequest && req.headers['x-api-key'] === key)) {
         return reply(401, { error: 'Invalid desktop V-Scheduler authorization.' });
+      }
+      if (req.method === 'GET' && req.url === '/v1/chat/providers') {
+        if (req.headers['x-vivi-revision'] === String(revision)) {
+          await new Promise(resolve => {
+            function wake() {
+              clearTimeout(timer);
+              pending.delete(wake);
+              res.off('close', wake);
+              resolve();
+            }
+            const timer = setTimeout(wake, 30_000);
+            pending.add(wake);
+            res.once('close', wake);
+          });
+          if (res.destroyed) return;
+        }
+        res.setHeader('x-vivi-revision', String(revision));
       }
       const available = (await hosts()).filter((host) => host.password);
       if (req.method === 'GET' && req.url === '/v1/audio/models') {
@@ -98,5 +122,5 @@ export async function startVosAsrBridge({ hosts, request }) {
     server.listen(0, '127.0.0.1', resolve);
   });
   server.unref();
-  return { origin: 'http://127.0.0.1:' + server.address().port, key, close: () => server.close() };
+  return { origin: 'http://127.0.0.1:' + server.address().port, key, invalidateModels, close: () => { server.close(); invalidateModels(); } };
 }

@@ -818,6 +818,9 @@ export const DesktopCommandIds = {
   ClearAllData: "clearAllData",
   ClearCodingPlanWebviewStorage: "clearCodingPlanWebviewStorage",
   GetCuaOsSupport: "getCuaOsSupport",
+  GetMacControlPermissions: "getMacControlPermissions",
+  OpenMacAccessibility: "openMacAccessibility",
+  OpenMacScreenRecording: "openMacScreenRecording",
 } as const;
 
 export type DesktopCommandId = (typeof DesktopCommandIds)[keyof typeof DesktopCommandIds];

@@ -57,11 +57,16 @@ async function exercise() {
     assert.equal((await request("probe", { id: entry.id })).online, true);
     assert.equal(entry.sshUser, "");
     assert.equal(entry.hasSavedSsh, false);
-    const { Server } = require("node:module").createRequire(join(__dirname, "../../packages/desktop/package.json"))("ssh2");
+    const { Server, utils } = require("node:module").createRequire(join(__dirname, "../../packages/desktop/package.json"))("ssh2");
     const key = require("node:crypto").generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({type:"pkcs1",format:"pem"});
+    const identity = require("node:crypto").generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+    const publicKey = utils.parseKey(identity.export({type:"pkcs1",format:"pem"})).getPublicSSH();
+    const keyFile = join(dir, "id_fixture");
+    require("node:fs").writeFileSync(keyFile, identity.export({type:"pkcs1",format:"pem",cipher:"aes-256-cbc",passphrase:"fixture"}), {mode:0o600});
     const local = new Server({hostKeys:[key]}, client => {
       client.on("authentication", ctx => {
         if (ctx.username === "fixture-ssh" && ctx.method === "password" && ctx.password === "fixture-ssh-secret") ctx.accept();
+        else if (ctx.username === "fixture-ssh" && ctx.method === "publickey" && ctx.key.data.equals(publicKey)) ctx.accept();
         else ctx.reject();
       });
     });
@@ -76,6 +81,34 @@ async function exercise() {
         assert.ok(options.detail.includes("SHA256:"));
         return { response:1 };
       };
+      dialog.showOpenDialog = async () => ({canceled:true,filePaths:[]});
+      assert.equal(await request("pick-ssh-key"), null);
+      dialog.showOpenDialog = async () => ({canceled:false,filePaths:[keyFile+".pub"]});
+      await assert.rejects(request("pick-ssh-key"), /\.pub/);
+      dialog.showOpenDialog = async () => ({canceled:false,filePaths:[keyFile]});
+      const displayed = await page.executeJavaScript(`(async () => {
+        const method = document.querySelector('[name=sshAuth]');
+        method.value = "key";
+        method.dispatchEvent(new Event("change"));
+        const button = document.getElementById("choose-key");
+        if (button.closest("[hidden]")) throw new Error("Missing key selector");
+        button.click();
+        for (let i=0; i<100 && button.disabled; i++) await new Promise(resolve=>setTimeout(resolve,20));
+        const name = document.getElementById("key-name").textContent;
+        method.value = "password";
+        method.dispatchEvent(new Event("change"));
+        return [name, document.getElementById("key-field").hidden, document.getElementById("key-name").textContent];
+      })()`);
+      assert.equal(displayed[0], "id_fixture");
+      assert.equal(displayed[1], true);
+      assert.notEqual(displayed[2], "id_fixture");
+      const picked = await request("pick-ssh-key");
+      assert.deepEqual(Object.keys(picked).sort(), ["id","name"]);
+      assert.equal(picked.name, "id_fixture");
+      await assert.rejects(request("check-ssh", {id,key:true,keyId:keyFile}));
+      assert.equal(await request("check-ssh", {id,key:true,keyId:picked.id,password:"fixture"}), true);
+      await assert.rejects(request("check-ssh", {id,key:true,keyId:picked.id,password:"fixture"}));
+      await request("disconnect-ssh", {id});
       assert.equal(await request("check-ssh", {id,password:"fixture-ssh-secret",remember:true}), true);
       assert.equal((await request("disconnect-ssh", {id}))[0].hasSavedSsh, true);
       assert.ok(!readFileSync(join(dir,"profile","vivi-vos-hosts.json"),"utf8").includes("fixture-ssh-secret"));

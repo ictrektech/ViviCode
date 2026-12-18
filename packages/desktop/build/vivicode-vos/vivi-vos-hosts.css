@@ -28,7 +28,8 @@ dialog pre { white-space: pre-wrap; font: inherit; overflow-wrap: anywhere; }
 .profile-options { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 12px 0; }
 .profile-options label { flex-direction: row; align-items: center; }
 .optional { grid-column: 1 / -1; }
-.port-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 12px; margin-top: 12px; }
+.port-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; margin-top: 12px; }
+#key-name { display: block; overflow-wrap: anywhere; margin-top: 6px; font-size: 13px; }
 #port-help { margin: 0; align-self: center; font-size: 13px; opacity: .8; }
 @media(max-width: 560px) { fieldset { grid-template-columns: minmax(0,1fr); } }
 [hidden] { display: none !important; }

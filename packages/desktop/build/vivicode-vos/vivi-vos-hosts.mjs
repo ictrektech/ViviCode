@@ -19,6 +19,18 @@ const file = () => path.join(app.getPath('userData'), 'vivi-vos-hosts.json');
 const instances = new Map();
 const contexts = new Map();
 let manager;
+let selectedKey;
+async function pickKey() {
+  const { canceled, filePaths } = await dialog.showOpenDialog(manager, {
+    title: app.getLocale().startsWith('zh') ? '选择 SSH 私钥' : 'Select SSH private key',
+    properties: ['openFile', 'showHiddenFiles'],
+  });
+  if (canceled || !filePaths[0]) return;
+  if (/\.pub$/i.test(filePaths[0])) {
+    throw new Error(app.getLocale().startsWith('zh') ? '请选择私钥文件，不要选择 .pub 公钥。' : 'Choose the private key, not its .pub file.');
+  }
+  return filePaths[0];
+}
 async function approveSkill(host, id, operation) {
   const zh = app.getLocale().startsWith('zh');
   const { response } = await dialog.showMessageBox({
@@ -221,6 +233,12 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
     throw new Error('VOS host settings are available only in the desktop manager.');
   }
   const hosts = await loadHosts();
+  if (command === 'pick-ssh-key') {
+    const file = await pickKey();
+    if (!file || manager?.webContents !== event.sender) return null;
+    selectedKey = { id: randomUUID(), file };
+    return { id: selectedKey.id, name: path.basename(file) };
+  }
   if (command === 'list') return publicHosts(hosts);
   if (command === 'save') {
     const origin = vosOrigin(data.origin, data.webPort);
@@ -270,6 +288,7 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
     contexts.delete(updated.id);
     if (fresh) contexts.set(updated.id, fresh);
     hostSession(updated);
+    asrBridge?.invalidateModels();
     refreshSkills();
     return publicHosts(next);
   }
@@ -289,11 +308,16 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
       password = saved.password;
       keyPath = saved.keyPath;
     } else if (data.key === true) {
-      const pick = await dialog.showOpenDialog(manager, {
-        title: zh ? '选择 SSH 私钥' : 'Select SSH private key', properties: ['openFile'],
-      });
-      if (pick.canceled) return false;
-      keyPath = pick.filePaths[0];
+      if (data.keyId !== undefined) {
+        if (!selectedKey || data.keyId !== selectedKey.id) {
+          throw new Error(zh ? '请重新选择 SSH 私钥文件。' : 'Select the SSH private key file again.');
+        }
+        keyPath = selectedKey.file;
+        selectedKey = undefined;
+      } else {
+        keyPath = await pickKey();
+        if (!keyPath) return false;
+      }
     }
     if (keyPath) {
       try {
@@ -341,10 +365,12 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
     contexts.delete(host.id);
     await hostSession(host).clearStorageData();
     const remaining = await changeHosts((items) => items.filter((item) => item.id !== host.id));
+    asrBridge?.invalidateModels();
     refreshSkills();
     return publicHosts(remaining);
   }
   if (command === 'probe') {
+    if (data.refreshModels === true) asrBridge?.invalidateModels();
     await client(host, '/ping', { expectJson: false });
     if (!host.password) return { online: true, apps: [], models: [], signedIn: false };
     const token = await platformToken(host);
@@ -421,7 +447,7 @@ export function showVosHosts() {
   });
   manager.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   manager.webContents.on('will-navigate', (event) => event.preventDefault());
-  manager.on('closed', () => { manager = undefined; });
+  manager.on('closed', () => { manager = undefined; selectedKey = undefined; });
   void manager.loadFile(managerPath());
 }
 

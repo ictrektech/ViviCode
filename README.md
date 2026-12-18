@@ -269,7 +269,7 @@ ViviCode 首次启动可直接进入本机工作区，无需 Z.AI 账号、API K
 
 ViviCode opens the local workspace without a Z.AI account, API key or VOS host. Press Escape to skip first-run preferences. Use model provider settings to connect a third-party model.
 
-在 ViviCode 的「设置 → 通用」中打开「VOS 主机与运维」或「机器人管理」。
+在 ViviCode 的「设置 → 常规」中打开「VOS 主机与运维」或「机器人管理」。
 首次连接使用自签名证书的主机时，先向管理员核对弹窗里的 SHA-256 指纹，再点「信任并连接」。
 指纹变化时会阻止连接。核实新证书后，编辑主机、更新指纹并重新输入密码。
 本机机器人无需添加 VOS 主机。输入 @ 可在当前对话中选择本机技能，连接主机后还可以按主机名和账号查找应用。
@@ -277,6 +277,14 @@ ViviCode opens the local workspace without a Z.AI account, API key or VOS host. 
 聊天、机器人和语音识别模型按主机名和 VOS 用户名区分。移除主机保留手动配置的供应商。输入 @VOS诊断与修复 选择主机查看资源和应用，重启应用、修复共享路径及重启 P2P 会话需逐次确认。
 
 Chat, bot and speech recognition models show both the host and VOS username. Removing a host preserves manual providers. Use @Host diagnostics to inspect resources and apps. Restarting apps or P2P sessions and repairing exposed paths require separate approval. Manage local bots without a VOS host. Type @ in the current chat to select local skills or search for apps by connected host and account.
+
+保存、移除或手动刷新主机时，聊天会立即请求更新 V-Scheduler 模型列表。无需重启或手动添加这些模型。后台仍定期同步，已有第三方供应商保持不变。
+
+Saving, removing or refreshing a host triggers chat model discovery immediately. No restart or manual import is needed. Periodic refresh continues and other providers are preserved.
+
+在 Mac 本机工作区，打开「设置 → 电脑控制」。点击「打开辅助功能设置」或「打开屏幕录制设置」，在 macOS 中自行授权 ViviCode。返回应用会重新读取系统状态。如果 macOS 提示重启，请退出并重新打开 ViviCode。打开设置不会自动授权，也不会改变 VOS API 或主机权限。
+
+In a local Mac workspace, open **Settings → Computer Use**. Choose **Open Accessibility Settings** or **Open Screen Recording** and review ViviCode in System Settings. Status refreshes when you return. Quit and reopen ViviCode if macOS requests it. Opening the pane grants no permission and does not change VOS APIs or host access.
 
 ### ViviCode 更新 / Desktop updates
 
@@ -286,6 +294,6 @@ Choose **Check for updates** in the app or Help menu. ViviCode checks signed Git
 
 ### ViviCode 可选连接 / Optional connections
 
-「设置 → 通用 → VOS 主机与运维」中的网页端口默认为 1180。远程填写映射到 1180 的外部 HTTPS 端口，聊天、IM、语音和应用均走该入口。SSH 默认 22，内部 HTTP 默认 1182，均可单独修改或不开放。添加主机时必须验证 VOS 用户名和密码。SSH 账号和端口可留空。填写系统账号后选择密码或私钥，私钥有口令时另填。默认不保存 SSH 凭据。勾选记住后，系统加密保存密码或私钥路径及口令，可在「检查端口」中清除。需要运维时连接 SSH，在对话中输入 @SSH，选择主机。查看系统负载、重启服务或调整容器 CPU 和内存限额前，请核对并逐次确认命令。可随时断开，15 分钟后自动断开。通过「检查端口」选择 SSH 密码或私钥，核对指纹后验证登录。HTTP 检查只访问 /ping。模型仍可通过原有供应商预设或自定义地址添加。
+「设置 → 常规 → VOS 主机与运维」中的网页端口默认为 1180。远程填写映射到 1180 的外部 HTTPS 端口，聊天、IM、语音和应用均走该入口。SSH 默认 22，内部 HTTP 默认 1182，均可单独修改或不开放。添加主机时必须验证 VOS 用户名和密码。SSH 账号和端口可留空。填写 SSH 系统账号后选择密码或私钥。点击「选择私钥文件…」，选择本机私钥（如 ~/.ssh/id_ed25519），核对文件名。仅当私钥已加密时填写私钥口令。不要粘贴私钥内容或选择 .pub 公钥。默认不保存 SSH 凭据。勾选记住后，系统加密保存密码或私钥路径及口令，可在「检查端口」中清除。需要运维时连接 SSH，在对话中输入 @SSH，选择主机。查看系统负载、重启服务或调整容器 CPU 和内存限额前，请核对并逐次确认命令。可随时断开，15 分钟后自动断开。通过「检查端口」选择 SSH 密码或私钥，核对指纹后验证登录。HTTP 检查只访问 /ping。模型仍可通过原有供应商预设或自定义地址添加。
 
-In Settings → General → VOS hosts and operations, use HTTPS port 1180 or its external mapping for chat, IM models, voice and app access. SSH (22) and internal HTTP (1182) are optional and configurable separately. A verified VOS account is required to add a host. SSH user and port are optional. Choose a password or private key. Enter a key passphrase if needed. Remembering SSH access is optional and encrypts the password or key path and passphrase using OS storage. Clear it in Check ports. Connect SSH and choose @SSH in chat to inspect load, restart a service or adjust container CPU and memory limits. Review each command before approving. Disconnect manually or wait for expiry after 15 minutes. Use Check ports to verify an SSH password or private key after checking the fingerprint. HTTP only checks /ping without credentials. Presets and custom providers remain available independently.
+In Settings → General → VOS hosts and operations, use HTTPS port 1180 or its external mapping for chat, IM models, voice and app access. SSH (22) and internal HTTP (1182) are optional and configurable separately. A verified VOS account is required to add a host. SSH user and port are optional. Enter the SSH system username and choose Password or Private key. Click **Choose private key file…** and select a local private key such as `~/.ssh/id_ed25519`. Check the filename. Enter a passphrase only for an encrypted key. Never paste the private key or select a .pub file. Remembering SSH access is optional and encrypts the password or key path and passphrase using OS storage. Clear it in Check ports. Connect SSH and choose @SSH in chat to inspect load, restart a service or adjust container CPU and memory limits. Review each command before approving. Disconnect manually or wait for expiry after 15 minutes. Use Check ports to verify an SSH password or private key after checking the fingerprint. HTTP only checks /ping without credentials. Presets and custom providers remain available independently.

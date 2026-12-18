@@ -15,7 +15,7 @@ for (const [id, en, zh] of [
   ['port-help','Use 1180 or its external mapping. SSH and internal HTTP are optional.', '默认 1180，远程填映射到 1180 的外部端口。无需开放 SSH 或内部 HTTP。'],
   ['ports-label','Optional diagnostics', '可选诊断端口'],
   ['ssh-auth-label','SSH authentication','SSH 认证方式'],
-  ['ssh-none','Connect later','稍后连接'], ['ssh-pass','Password','密码'], ['ssh-key','Choose private key after login','登录后选择私钥'],
+  ['ssh-none','Connect later','稍后连接'], ['ssh-pass','Password','密码'], ['ssh-key','Private key','私钥'],
   ['remember-label','Remember SSH access on this device','在本机记住 SSH 认证信息'],
   ['ssh-label','SSH port','SSH 端口'], ['ssh-user-label','SSH user','SSH 账号'],
   ['debug-label','Internal HTTP port','内部 HTTP 调试端口'],
@@ -80,8 +80,8 @@ function modelName(model) {
   return model.name || model.qualified || model.id || model.model_id || model.model || t('Unnamed model', '未命名模型');
 }
 
-async function refresh(host) {
-  try { status.set(host.id, await request('probe', { id: host.id })); }
+async function refresh(host, refreshModels = false) {
+  try { status.set(host.id, await request('probe', { id: host.id, refreshModels: refreshModels === true })); }
   catch (error) { status.set(host.id, { error: friendlyError(error) }); }
   render();
 }
@@ -259,7 +259,7 @@ function render() {
     const buttons = element('div', undefined, 'actions');
     buttons.append(
       action(t('Open VOS', '打开 VOS'), () => request('portal', { id: host.id })),
-      action(t('Refresh', '刷新'), () => refresh(host)),
+      action(t('Refresh', '刷新'), () => refresh(host, true)),
       action(t('Check ports', '检查端口'), () => checks(host)),
       action(t('Edit', '编辑'), () => {
         resetForm();
@@ -326,7 +326,29 @@ function render() {
   list.replaceChildren(...rows);
 }
 
+let selectedKey;
+const chooseKey = byId('choose-key');
+chooseKey.textContent = t('Choose private key file…', '选择私钥文件…');
+chooseKey.addEventListener('click', async () => {
+  chooseKey.disabled = true;
+  try {
+    const picked = await request('pick-ssh-key');
+    if (picked && form.elements.sshAuth.value === 'key') {
+      selectedKey = picked;
+      byId('key-name').textContent = picked.name;
+      form.elements.sshSecret.value = '';
+      notice.textContent = '';
+    }
+  } catch (error) {
+    notice.textContent = friendlyError(error);
+  } finally {
+    chooseKey.disabled = false;
+  }
+});
 function authFields() {
+  selectedKey = undefined;
+  byId('key-field').hidden = form.elements.sshAuth.value !== 'key';
+  byId('key-name').textContent = t('No file selected', '尚未选择文件');
   const method = form.elements.sshAuth.value;
   const connect = method !== 'later';
   byId('secret-field').hidden = byId('remember-field').hidden = !connect;
@@ -356,6 +378,12 @@ byId('cancel-edit').textContent = t('Cancel edit', '取消编辑');
 byId('cancel-edit').addEventListener('click', resetForm);
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
+  const keyId = selectedKey?.id;
+  if (form.elements.sshAuth.value === 'key' && !keyId) {
+    notice.textContent = t('Choose an SSH private key file first.', '请先选择 SSH 私钥文件。');
+    chooseKey.focus();
+    return;
+  }
   save.disabled = true;
   notice.textContent = t('Connecting…', '连接中…');
   try {
@@ -370,7 +398,7 @@ form.addEventListener('submit', async (event) => {
     if (sshAuth !== 'later') {
       try {
         const connected = await request('check-ssh', {
-          id: saved.id, password: sshSecret, key: sshAuth === 'key', remember: remember === 'on',
+          id: saved.id, password: sshSecret, key: sshAuth === 'key', keyId, remember: remember === 'on',
         });
         notice.textContent = connected ? t('Connected. Type @SSH in chat.', '已连接，在当前对话输入 @SSH。') : t('VOS saved. SSH cancelled.', 'VOS 已保存，SSH 已取消。');
         hosts = await request('list');

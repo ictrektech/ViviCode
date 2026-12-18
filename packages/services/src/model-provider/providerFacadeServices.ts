@@ -396,11 +396,16 @@ export function startDesktopSchedulerSync(
   const lifetime = new AbortController();
   let timer: NodeJS.Timeout | undefined;
 
+  let revision: string | null = null;
   async function refresh(): Promise<void> {
+    let delay = 30_000;
     try {
       const response = await fetch(`${origin}/v1/chat/providers`, {
-        headers: { authorization: `Bearer ${key}` },
-        signal: AbortSignal.any([AbortSignal.timeout(25_000), lifetime.signal]),
+        headers: {
+          authorization: `Bearer ${key}`,
+          ...(revision ? { "x-vivi-revision": revision } : {}),
+        },
+        signal: AbortSignal.any([AbortSignal.timeout(60_000), lifetime.signal]),
         redirect: "error",
       });
       if (!response.ok) return;
@@ -425,10 +430,14 @@ export function startDesktopSchedulerSync(
           await settings.deletePersonalProvider(provider.providerId);
         }
       }
+      revision = response.headers.get("x-vivi-revision");
+      // The bridge waits for host changes or the periodic catalog refresh.
+      if (revision) delay = 0;
     } catch {
+      revision = null;
       if (!lifetime.signal.aborted) onError();
     } finally {
-      if (!lifetime.signal.aborted) timer = setTimeout(() => void refresh(), 30_000).unref();
+      if (!lifetime.signal.aborted) timer = setTimeout(() => void refresh(), delay).unref();
     }
   }
 

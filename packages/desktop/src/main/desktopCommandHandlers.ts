@@ -20,7 +20,11 @@ import {
   type Locale,
 } from "@zcode/shared";
 import type { MessageBoxOptions } from "electron";
-import { app, BrowserWindow, dialog, session, shell } from "electron";
+import { app, BrowserWindow, dialog, session, shell, systemPreferences } from "electron";
+import {
+  MACOS_ACCESSIBILITY_SETTINGS_URL,
+  MACOS_SCREEN_RECORDING_SETTINGS_URL,
+} from "./cuaAccessibilitySettings.js";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { showAboutDialog } from "./about.js";
@@ -840,6 +844,23 @@ export async function executeDesktopCommand(options: {
     case DesktopCommandIds.ClearCodingPlanWebviewStorage:
       await clearCodingPlanWebviewStorage({ logger: options.logger });
       return;
+    case DesktopCommandIds.GetMacControlPermissions:
+    case DesktopCommandIds.OpenMacAccessibility:
+    case DesktopCommandIds.OpenMacScreenRecording: {
+      if (process.platform !== "darwin" || ZCODE_PRODUCT_FLAVOR !== "vivicode") return;
+      if (options.command === DesktopCommandIds.OpenMacAccessibility) {
+        return shell.openExternal(MACOS_ACCESSIBILITY_SETTINGS_URL);
+      }
+      if (options.command === DesktopCommandIds.OpenMacScreenRecording) {
+        return shell.openExternal(MACOS_SCREEN_RECORDING_SETTINGS_URL);
+      }
+      // Read the app's own permissions without triggering any authorization prompt.
+      const screen = systemPreferences.getMediaAccessStatus("screen");
+      return {
+        accessibility: systemPreferences.isTrustedAccessibilityClient(false) ? "granted" : "denied",
+        screenRecording: screen === "granted" ? "granted" : screen === "unknown" ? "unknown" : "denied",
+      };
+    }
     case DesktopCommandIds.GetCuaOsSupport:
       return resolveCuaOsSupport();
   }
