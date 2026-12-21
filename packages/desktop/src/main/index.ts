@@ -14,7 +14,7 @@ import { createLocalTtftExporter } from "./localTtftExporter.js";
 /* eslint-disable max-lines */
 import "./desktopEarlyDataBaseDirBootstrap.js";
 import "./desktopEarlyChromiumHardwareAccelerationBootstrap.js";
-import { powerMonitor, powerSaveBlocker } from "electron";
+import { autoUpdater as nativeUpdater, powerMonitor, powerSaveBlocker } from "electron";
 import { crashCapturePaths } from "./appCrashCaptureBootstrap.js";
 import { armsInitPromise } from "./appARMSBootstrap.js";
 import {
@@ -3241,6 +3241,12 @@ app.on("window-all-closed", () => {
 
   app.quit();
 });
+if (isViviCodeRuntime && process.platform === "darwin") {
+  nativeUpdater.on("before-quit-for-update", () => {
+    markForceQuit("ViviCode signed macOS update");
+    void prepareAppQuit("ViviCode signed macOS update", "update-install");
+  });
+}
 app.on("before-quit", (event) => {
   // Windows 最后窗口关闭会在 close 阶段提前确认并标记 forceQuit；
   // macOS 的 Cmd+Q / 菜单退出不会走该窗口关闭确认，必须在 before-quit 保留应用级确认兜底。

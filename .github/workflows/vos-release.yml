@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  DEFER_STORE_TAG: vos-zcode-v4.2.0-vos.33
+  DEFER_STORE_TAG: vos-zcode-v4.2.0-vos.34
 
 jobs:
   vos-package:

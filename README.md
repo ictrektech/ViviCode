@@ -304,9 +304,9 @@ In a local session, Full access allows consecutive Computer Use calls. Switching
 
 ### ViviCode 更新 / Desktop updates
 
-在桌面应用菜单或帮助菜单选择「检查更新」。ViviCode 从 GitHub 正式版读取签名清单，直连失败时经 ghfast.top、gh-proxy.com 依次重试。下载并校验后可打开安装包或查看文件。已有旧版没有此入口时，请先从 [GitHub Releases](https://github.com/ictrektech/ViviCode/releases/latest) 安装新版。VOS 应用仍通过应用商店更新。
+在桌面应用菜单或帮助菜单选择「检查更新」。ViviCode 从 GitHub 正式版读取签名清单，直连失败时经 ghfast.top、gh-proxy.com 依次重试。Mac 版可选择「更新并重启」，校验成功后自动安装并重开。也可手动安装。已有旧版没有此入口时，请先从 [GitHub Releases](https://github.com/ictrektech/ViviCode/releases/latest) 安装新版。VOS 应用仍通过应用商店更新。
 
-Choose **Check for updates** in the app or Help menu. ViviCode checks signed GitHub releases, retries via ghfast.top then gh-proxy.com if needed, then offers to open or reveal the verified download. For older builds without this entry, install from GitHub Releases first. VOS updates stay in the App Store. See [desktop instructions](docs/desktop/vivicode-vos.md).
+Choose **Check for updates** in the app or Help menu. ViviCode checks signed GitHub releases, retries via ghfast.top then gh-proxy.com if needed, then offers Update and restart on macOS or manual installation. For older builds without this entry, install from GitHub Releases first. VOS updates stay in the App Store. See [desktop instructions](docs/desktop/vivicode-vos.md).
 
 ### ViviCode 可选连接 / Optional connections
 
@@ -316,9 +316,17 @@ In Settings → General → VOS hosts and operations, use HTTPS port 1180 or its
 
 ## MiniSkydive / Freefall
 
+Mac 版首次从仅支持 DMG 的旧版升级仍需手动安装。之后请从「应用程序」运行，选择「检查更新 → 更新并重启」。请先保存工作。签名清单和 ZIP 校验通过后应用会退出并重新打开。可选手动安装，Windows 继续使用安装程序。
+
+Install once from the DMG if your old build only opens installers. On subsequent macOS updates, run from Applications, save your work, choose Check for updates and select Update and restart. After signature and ZIP verification the app quits and reopens. Manual installation remains available. Windows keeps the installer flow.
+
+本机模式启动后，拖动引擎名称可移动悬浮条。先用演练确认模型和权限。演练仍向模型发送截图。实控前先结束会话，关闭演练并重新启动。点击麦克风或输入文字发送任务。画笔、箭头、圆圈在主屏上标注，再点一次工具即可恢复点击桌面。方框按钮切换调试预览，红色停止按钮中断任务，× 或 Ctrl+Shift+F12 结束会话。语音和显示快捷键在设置中选开。实控会移动真实指针，不支持后台向其他应用发键。外部服务和 Android 继续使用预览窗口。macOS 未授权时按提示添加当前应用，完全退出并重新打开。公共 API 不变。
+
+Drag the engine name to move the local control bar. Dry runs send screenshots but do not act. End the session, disable dry run and start again for live input. Click the microphone or type a task. Use the pen, arrow and circle on the primary display, then click the active tool again to pass clicks through. The square toggles preview. The red stop button interrupts a task. Use × or Ctrl+Shift+F12 to end the session. Enable optional voice and visibility shortcuts in settings. Live mode moves the actual pointer. Background input into other apps is unavailable. External and Android sessions keep the preview. On macOS, follow the permission prompt to add this app, quit and reopen. Public APIs are unchanged.
+
 桌面版进入「设置 → MiniSkydive / Freefall」，原配置默认使用 MiniSkydive。选择引擎和直连或已登录 VOS 主机上的 V-Scheduler 视觉模型，也可以手动输入接口地址、模型与密钥。两者都要求支持图片输入的 `POST <base_url>/chat/completions`，Freefall 还需要流式输出。语音可选本地识别或 V-Scheduler 转录模型。保存后先用演练模式启动，确认接收屏幕内容的服务。演练仍会向模型发送画面。切换引擎或关闭演练前先停止会话。
 
-macOS 需要屏幕录制和辅助功能，Freefall 实控还需输入监控。语音需要麦克风，授权后重启。Windows 需允许桌面应用使用麦克风，目标程序应以同等权限运行。点击停止或关闭控制台可结束运行。模型缺失时请检查图片输入和 Chat Completions 支持情况，重新连接后刷新列表。
+macOS 演练需要屏幕录制。两个引擎实控还需辅助功能和输入监控。语音需要麦克风，授权后重启。Windows 需允许桌面应用使用麦克风，目标程序应以同等权限运行。点击停止或关闭控制台可结束运行。模型缺失时请检查图片输入和 Chat Completions 支持情况，重新连接后刷新列表。
 
 Freefall 使用独立的规划、安全检查和系统输入模块，只操作本机桌面，需额外确认的操作会被拒绝。远程 WebSocket、Android、备用视觉接口和长期记忆仅供 MiniSkydive 使用。主要控件跟随应用语言，高级说明采用中英文。模型接口保持不变，不开放公共桌面控制 API。
 

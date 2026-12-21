@@ -13,7 +13,7 @@ supplied pin must match before login. Changing a saved pin requires explicit
 verification and a newly entered password. Remote content cannot approve trust.
 
 ## Desktop updates
-Check for Updates reads the latest public ictrektech/ViviCode release's ViviCode-update.json without credentials. Verify the signed payload against the pinned release public key before comparing numeric VOS revisions or selecting an installer. Retry network failures via ghfast.top then gh-proxy.com, validate SHA-256 before revealing the download, and never launch an installer automatically. Preview and upstream update channels remain separate.
+Check for Updates reads the latest public ictrektech/ViviCode release's ViviCode-update.json without credentials. Verify the signed payload against the pinned release public key before comparing numeric VOS revisions or selecting an installer. Retry network failures via ghfast.top then gh-proxy.com, validate SHA-256 before revealing the download, and require confirmation before installation. On macOS, use a signed ZIP from the verified manifest and stage it with Squirrel.Mac over a private loopback feed. On failure retain the manual installation path. Preview and upstream update channels remain separate.
 
 ## Local desktop startup
 ViviCode uses Root's optional official login mode. An empty profile with no Z.AI

@@ -69,9 +69,9 @@ For `auto`, ViviCode maps the agent’s `X-Session-ID` to an opaque, host-specif
 
 ### ViviCode 更新 / Desktop updates
 
-在桌面应用菜单或帮助菜单选择「检查更新」。ViviCode 从 GitHub 正式版读取签名清单，直连失败时经 ghfast.top、gh-proxy.com 依次重试。下载并校验后可打开安装包或查看文件。已有旧版没有此入口时，请先从 [GitHub Releases](https://github.com/ictrektech/ViviCode/releases/latest) 安装新版。VOS 应用仍通过应用商店更新。
+在桌面应用菜单或帮助菜单选择「检查更新」。ViviCode 从 GitHub 正式版读取签名清单，直连失败时经 ghfast.top、gh-proxy.com 依次重试。Mac 版可选择「更新并重启」，校验成功后自动安装并重开。也可手动安装。已有旧版没有此入口时，请先从 [GitHub Releases](https://github.com/ictrektech/ViviCode/releases/latest) 安装新版。VOS 应用仍通过应用商店更新。
 
-Choose **Check for updates** in the app or Help menu. ViviCode checks signed GitHub releases, retries via ghfast.top then gh-proxy.com if needed, then offers to open or reveal the verified download. For older builds without this entry, install from GitHub Releases first. VOS updates stay in the App Store. See [ViviCode releases](https://github.com/ictrektech/ViviCode/releases/latest).
+Choose **Check for updates** in the app or Help menu. ViviCode checks signed GitHub releases, retries via ghfast.top then gh-proxy.com if needed, then offers Update and restart on macOS or manual installation. For older builds without this entry, install from GitHub Releases first. VOS updates stay in the App Store. See [ViviCode releases](https://github.com/ictrektech/ViviCode/releases/latest).
 
 ## Desktop agent boundary
 
@@ -80,3 +80,8 @@ The local Bots service owns desktop IM bindings, tasks and model selection witho
 ### 可选登录与电脑控制
 
 启动时直接进入工作区。点击左下角「连接使用」→「连接使用」→「浏览器授权登录」可使用官方账号。未登录时点击升级套餐，先登录再重新打开套餐页。取消登录可回到工作区。电脑控制在完全访问模式下沿用会话权限，系统授权仍由操作系统管理。仅影响桌面端，VOS API 不变。
+
+### 本机桌面控制 / Local desktop control
+
+本机任务使用置顶悬浮条、透明标注和字幕。默认演练不操作设备。实控需用户确认。系统权限说明先于设置跳转，外部服务和 Android 保留预览。桌面控制和更新都不增加公共 API。
+Local tasks use a floating bar, transparent annotations and captions. Dry runs never act. Live control requires consent. Permission instructions precede settings navigation. External and Android sessions retain the preview. No new public APIs.

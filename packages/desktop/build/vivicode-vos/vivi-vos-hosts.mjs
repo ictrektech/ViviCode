@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { appSkillName, startAgentSkills } from './vivi-vos-skills.mjs';
-import { download, latest, newer } from './vivi-vos-update.mjs';
+import { download, latest, newer, stageMacUpdate } from './vivi-vos-update.mjs';
 import { startVosAsrBridge } from './vivi-vos-asr.mjs';
 import { vosAppId, vosAppStatus, vosInstallOptions, vosLifecycleRequest, vosStoreSearch, vosTaskResult } from './vivi-vos-apps.mjs';
 import { certFingerprint, vosOrigin, vosRequest } from './vivi-vos-client.mjs';
@@ -508,13 +508,45 @@ async function runUpdate(locale) {
       await dialog.showMessageBox({ title, message: zh ? '已是最新版本' : 'ViviCode is up to date', detail: current });
       return;
     }
+    const automatic = release.zip && app.isPackaged && !process.execPath.startsWith('/Volumes/') &&
+      !process.execPath.includes('/AppTranslocation/');
+    const buttons = automatic
+      ? (zh ? ['更新并重启','手动安装','取消'] : ['Update and restart','Manual install','Cancel'])
+      : (zh ? ['下载','取消'] : ['Download','Cancel']);
     const { response } = await dialog.showMessageBox({
       title, message: 'ViviCode ' + current + ' → ' + release.version,
-      detail: zh ? '从 GitHub 下载安装包。直连失败时将通过 ghfast.top、gh-proxy.com 依次重试。' :
-        'Download from GitHub. If unreachable, retry via ghfast.top then gh-proxy.com.',
-      buttons: zh ? ['下载', '取消'] : ['Download', 'Cancel'], cancelId: 1,
+      detail: (automatic ? (zh ? '请保存工作。验证更新后将退出并重新打开应用。\n' :
+        'Save your work first. The app will quit and reopen after verification.\n') : '') +
+        (zh ? '从 GitHub 下载，直连失败时通过 ghfast.top、gh-proxy.com 依次重试。' :
+          'Download from GitHub. If unreachable, retry via ghfast.top then gh-proxy.com.'),
+      buttons, cancelId:buttons.length-1, defaultId:buttons.length-1,
     });
-    if (response !== 0) return;
+    if (response === buttons.length-1) return;
+    if (automatic && response === 0) {
+        const {autoUpdater} = await import('electron');
+        folder = await fs.mkdtemp(path.join(app.getPath('temp'),'vivi-update-'));
+        try {
+          const archive = path.join(folder,release.zip.name);
+          progress(2);
+          await download(request,release.zip,archive);
+          await stageMacUpdate(autoUpdater,archive,release.zip);
+          progress(-1);
+          await fs.rm(folder,{recursive:true,force:true}).catch(()=>{});
+          folder = undefined;
+          autoUpdater.quitAndInstall();
+          return;
+        } catch {
+          progress(-1);
+          const answer = await dialog.showMessageBox({
+            type:'warning',title,message:zh ? '无法自动更新，改为下载手动安装包？' : 'Automatic update failed. Download the manual installer?',
+            buttons:zh ? ['下载','取消'] : ['Download','Cancel'],cancelId:1,
+          });
+          if (answer.response !== 0) return;
+        } finally {
+          if (folder) await fs.rm(folder,{recursive:true,force:true}).catch(()=>{});
+          folder = undefined;
+        }
+    }
     folder = await fs.mkdtemp(path.join(app.getPath('downloads'), 'ViviCode-'));
     const file = path.join(folder, release.name);
     progress(2);
