@@ -1,0 +1,2 @@
+# MiniSkydive
+ViviCode desktop settings open a local, sandboxed MiniSkydive panel. Main owns credentials, provider discovery, explicit launch confirmation and process teardown. The panel receives model identifiers only. Support OpenAI Chat Completions vision providers and current V-Scheduler hosts. Test both native architectures on macOS and x64 Windows, missing permission, unavailable provider, dry run and close. No remote workspace gains desktop control.

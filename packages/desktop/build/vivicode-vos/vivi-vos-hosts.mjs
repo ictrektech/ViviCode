@@ -470,8 +470,15 @@ export async function configureVosAsr() {
   return { origin: asrBridge.origin, key: asrBridge.key };
 }
 
+let mini;
+export async function showMiniSkydive(directory, locale) {
+  const root = app.isPackaged ? process.resourcesPath : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../scripts');
+  mini = await import(pathToFileURL(path.join(root, 'miniskydive', 'main.mjs')).href);
+  return mini.showMini(await configureVosAsr(), directory, locale);
+}
+
 export function isVosWindow(window) {
-  return window === manager || [...instances.values()].includes(window);
+  return mini?.ownsMini(window) || window === manager || [...instances.values()].includes(window);
 }
 
 let updateTask;

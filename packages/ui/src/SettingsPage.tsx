@@ -2,7 +2,7 @@ import { useSetInterfaceModeWithTelemetry } from "@/lib/appTelemetry.js";
 import { DataSyncSection } from "@/data-sync/index.js";
 import { getWorkspaceSourceServerId } from "@/conversation-workspace-target/sourceIdentity.js";
 /* oxlint-disable eslint(max-lines) */
-import { ArrowLeft, type LucideIcon } from "lucide-react";
+import { ArrowLeft, MonitorPlay, type LucideIcon } from "lucide-react";
 import { useStore } from "zustand";
 import {
   marketingNavigation,
@@ -1669,6 +1669,15 @@ export function SettingsPage({
                         >
                           {groupLabel}
                         </div>
+                        {groupIndex === 0 && isDesktop && ZCODE_PRODUCT_FLAVOR === "vivicode" ? (
+                          <SettingsSidebarButton
+                            icon={MonitorPlay}
+                            label="MiniSkydive"
+                            onClick={() => void platform.executeDesktopCommand(DesktopCommandIds.OpenMiniSkydive)}
+                          >
+                            MiniSkydive
+                          </SettingsSidebarButton>
+                        ) : null}
                         {group.sections
                           .filter(({ id }) => isSettingsSectionAvailable(id, Boolean(isDesktop)))
                           .map(({ id, icon: Icon, titleId }) => {

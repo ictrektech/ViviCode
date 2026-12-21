@@ -798,6 +798,7 @@ export const DesktopCommandIds = {
   ResetZoom: "resetZoom",
   ZoomIn: "zoomIn",
   ZoomOut: "zoomOut",
+  OpenMiniSkydive: "openMiniSkydive",
   OpenVosHosts: "openVosHosts",
   ShowAbout: "showAbout",
   OpenChangelog: "openChangelog",

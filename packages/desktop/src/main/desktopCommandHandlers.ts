@@ -722,6 +722,12 @@ export async function executeDesktopCommand(options: {
         }
       }
       return;
+    case DesktopCommandIds.OpenMiniSkydive:
+      if (ZCODE_PRODUCT_FLAVOR === "vivicode") {
+        const { showMiniSkydive } = await import("./desktopRuntimeEnv.js");
+        await showMiniSkydive(options.currentApplicationLocale);
+      }
+      return;
     case DesktopCommandIds.OpenVosHosts:
       if (ZCODE_PRODUCT_FLAVOR === "vivicode") {
         const { showViviCodeVosHosts } = await import("./desktopRuntimeEnv.js");

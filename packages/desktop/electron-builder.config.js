@@ -857,6 +857,7 @@ export default {
   extraResources: [
     ...(desktopProductIdentity.flavor === "vivicode"
       ? [
+          { from: "../../scripts/miniskydive", to: "miniskydive" },
           { from: "build/vivicode-vos", to: "vivicode-vos", filter: ["vivi-vos-*"] },
           {
             from: "../../ictrek.app/runtime/skills/reimbursement",

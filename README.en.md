@@ -248,3 +248,9 @@ Open `http://127.0.0.1:3030` to validate the complete flow, with one backend ser
 ## Project Notice
 
 See [NOTICE.md](NOTICE.md) for feature and promotion scope, maintenance policy, execution and data risks, licensing, and third-party copyright information.
+
+## MiniSkydive
+
+On macOS or Windows, open **Settings → MiniSkydive**. Choose an OpenAI Chat Completions vision model from a direct provider or a signed-in VOS host. For manual configuration enter the API base URL, model and key. Choose local speech recognition (first use downloads weights), a V-Scheduler transcription model or a separate ASR endpoint. Reload after changing providers.
+
+Start with **Dry run** enabled. Confirm the destination, type a task or start voice input. For real actions, stop the console, disable Dry run and start again. Grant Screen Recording and Accessibility on macOS and microphone access for voice. On Windows allow desktop microphone access. Elevated windows may reject input. Screenshots go to the chosen vision endpoint. Speech goes to the selected ASR service when remote recognition is enabled. The runs directory can contain screenshots and transcripts. Close the console to stop capture. This desktop feature exposes no public control API.
