@@ -238,6 +238,9 @@ jobs:
           retention-days: 7
 
   publish:
+    outputs:
+      store_version: ${{ steps.store_version.outputs.version }}
+      publish_store: ${{ steps.store_version.outputs.publish }}
     if: github.ref_type == 'tag'
     needs: [vos-package, desktop, sign]
     runs-on: ubuntu-latest
@@ -307,24 +310,31 @@ jobs:
           for asset in "zcode_${version}_pull.tar" "ViviCode-$version-win-x64.exe" SHA256SUMS.txt; do
             gh release upload "$tag" "release-assets/$asset" --clobber
           done
-      - name: Connect to VOS App Store
-        if: github.ref_name != env.DEFER_STORE_TAG && steps.release.outputs.already_published != 'true'
-        env:
-          APPSTORE_IP: ${{ secrets.APPSTORE_IP }}
-          APPSTORE_TOKEN: ${{ secrets.APPSTORE_TOKEN }}
-        run: bash ictrek.app/scripts/appstore_tunnel.sh open
-      - name: Publish to the stable VOS channel
-        if: github.ref_name != env.DEFER_STORE_TAG && steps.release.outputs.already_published != 'true'
-        run: |
-          set -euo pipefail
-          curl -fsS --max-time 300 -F "package=@release-assets/zcode_${PACKAGE_VERSION}_pull.tar" \
-            -F force=true -F channel=stable http://127.0.0.1:18899/api/appstore/apps |
-            python3 -c 'import json,sys; p=json.load(sys.stdin); d=p.get("data") or {}; sys.exit(0 if p.get("code")==0 and d.get("channel")=="stable" and d.get("version")==sys.argv[1] else "VOS App Store did not confirm the stable release")' "$PACKAGE_VERSION"
       - name: Publish paired GitHub release
         if: steps.release.outputs.already_published != 'true'
         run: gh release edit "$RELEASE_TAG" --draft=false --latest
-      - name: Close VOS App Store connection
-        if: always() && github.ref_name != env.DEFER_STORE_TAG
-        env:
-          APPSTORE_IP: ${{ secrets.APPSTORE_IP }}
-        run: bash ictrek.app/scripts/appstore_tunnel.sh close
+      - name: Pass the release version to the store
+        id: store_version
+        if: github.ref_name != env.DEFER_STORE_TAG && steps.release.outputs.already_published != 'true'
+        run: |
+          version="$PACKAGE_VERSION"
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+
+  appstore:
+    needs: publish
+    if: needs.publish.outputs.publish_store == 'true'
+    environment: vos-appstore
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Verify and publish the GitHub package to apps-prod
+        uses: ictrektech/V-Scheduler/.github/actions/publish-vos@46f05dea5388406be604d2262d23546bf79807d1
+        with:
+          app-id: com.ictrek.zcode
+          version: ${{ needs.publish.outputs.store_version }}
+          store-url: ${{ secrets.VOS_APPSTORE_URL }}
+          username: ${{ secrets.VOS_CONSOLE_USERNAME }}
+          password: ${{ secrets.VOS_CONSOLE_PASSWORD }}

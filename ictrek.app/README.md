@@ -46,8 +46,7 @@ For a changed service use the normal flow below, which resets the image version.
    pushes the version commit and trigger tag. CI reads the two exact-version
    images from Feishu, resolves the published optional V-Scheduler dependency,
    and publishes the package to GitHub Releases and the stable VOS App Store.
-   CI uses `FEISHU_APP_ID`, `FEISHU_APP_SECRET`, `APPSTORE_IP` and
-   `APPSTORE_TOKEN` GitHub Actions secrets.
+   CI uses `FEISHU_APP_ID`, `FEISHU_APP_SECRET` and the store environment below.
 5. Verify installation on ARM64 and AMD64 VOS and update both application guides.
 
 The upstream version comes from `package.json`. VOS releases increment
@@ -74,3 +73,9 @@ The dsh-im notice ships in `runtime/LICENSE-dsh-im`.
 离线启动需要本机已缓存所选平台的镜像，且原存储已挂载并可写。应用会自动重建临时运行目录。请保留数据中的隐藏文件 .vos-volume-id。若日志出现 VOS storage not ready，请恢复原存储和标记后重新启用应用。离线时依赖外网的功能仍需联网。API、端口和认证方式保持不变。 首次启动中断后，若数据目录里只有空的 .vos-volume-id，且独立校验文件尚未生成，应用会在下次启动时自动恢复。若已有其他数据或校验文件不匹配，请保留现场并核对原存储卷，切勿删除标记。
 
 Offline startup requires cached images for the selected platform and the original writable storage. The app recreates its temporary runtime directory. Keep the hidden .vos-volume-id file with the data. If the log shows VOS storage not ready, restore the original mount and marker before enabling the app again. Online features still require connectivity. APIs, ports and authentication are unchanged. If the first start left only an empty .vos-volume-id in the data directory and no separate verification file, the app recovers on the next start. If other data accompanies an empty marker or the files disagree, check the original volume and keep both files intact.
+
+## Store publication via Console
+
+After the GitHub release, the separate `appstore` job uses V-Scheduler's pinned publisher. Restrict the `vos-appstore` environment to the trusted release branch and this app's trigger tags. Set the direct asset manager origin `VOS_APPSTORE_URL` (scheme, host and port only) and the Console login `VOS_CONSOLE_USERNAME` and `VOS_CONSOLE_PASSWORD` in that environment.
+
+The job verifies the GitHub digest and manifest ID `com.ictrek.zcode`, publishes to `apps-prod` on `stable` via OIDC, then checks the version and downloaded bytes. If publication fails, check the store before retrying only the failed job. Existing versions are never overwritten.
