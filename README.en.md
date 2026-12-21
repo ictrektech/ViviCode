@@ -255,10 +255,9 @@ Open **Settings → MiniSkydive / Freefall** on the desktop. Existing profiles k
 Choose an engine and a vision model from a configured OpenAI-compatible provider or a signed-in
 VOS host with a V-Scheduler vision deployment. For manual setup, enter a base URL, model and
 key. Both use POST `<base_url>/chat/completions` with image input. Freefall requires streaming.
-Select local speech recognition or a V-Scheduler transcription model. Save, start in dry run
-and check the destination before confirming. Dry runs still send screen images to the model.
-Stop before switching engines or disabling dry run. macOS requires Screen Recording and
-Accessibility for control, plus Input Monitoring for Freefall. Enable microphone access for
+Select local speech recognition or a V-Scheduler transcription model. Confirm the model that receives screen images before starting live control.
+Stop before switching engines. macOS requires Screen Recording and
+Accessibility and Input Monitoring for control. Enable microphone access for
 voice and restart after changing permissions. On Windows allow desktop microphone access and
 keep target apps at the same privilege level. Use Stop or close the console to end control.
 
@@ -270,3 +269,9 @@ No public desktop-control endpoint is exposed. If a model is missing, check its 
 and Chat Completions support, refresh the provider connection and reload the list.
 
 Leave **Runtime connection** blank to use the bundled service. To connect to a trusted external MiniSkydive server, enter `wss://example.org/v1/session` and select **Reconnect**. Plain WebSocket is limited to loopback. External sessions use the server’s models and controlled device. They receive your instructions and voice input. Stop the session and clear the address to switch back.
+
+## Desktop mail
+
+Open Mail in the left sidebar to add accounts, read, search, compose and organize messages in OpenMail. The interface follows the host language (Chinese or English). Full ictrek.com addresses select Alibaba enterprise mail over TLS using imap.qiye.aliyun.com on 993 and smtp.qiye.aliyun.com on 465. If sign-in fails, check client access and your app password. Enter credentials only in Mail.
+
+Ask in chat, “Find today’s quotes and draft a reply without sending.” Watch the preview update paragraph by paragraph. Check the sender, recipients, Cc and body before approving delivery. See Appearance in Mail settings for skill help. The desktop openmail skill uses bearer-authenticated loopback POST /openmail with JSON. Use `{"action":"help"}` for operations or `{"action":"accounts:list"}` for accounts. Supply ordered arguments in args. Use the latest temporary draftId from draft:update for draft:send or draft:discard. Previews do not sync to server drafts. Check Sent before retrying an uncertain delivery.

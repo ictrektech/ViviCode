@@ -47,6 +47,18 @@ async function approveSkill(host, id, operation) {
 }
 
 let agentSkills;
+let mailModule;
+let mailLocale = app.getLocale();
+async function loadMail() {
+  const directory = app.isPackaged ? path.join(process.resourcesPath,'openmail') : path.resolve(moduleDir,'../../../../scripts/openmail');
+  mailModule ??= await import(pathToFileURL(path.join(directory, 'bridge.mjs')).href);
+  mailModule.updateLocale(mailLocale);
+  return mailModule;
+}
+export async function showOpenMail(locale) {
+  if (typeof locale === 'string') mailLocale = locale;
+  return (await loadMail()).show(mailLocale);
+}
 const ssh = sshSessions(refreshSkills);
 app.once('before-quit', () => ssh.close());
 async function approveSsh(host, command) {
@@ -68,6 +80,7 @@ async function setupSkills() {
   const reimbursement = app.isPackaged ? path.join(moduleDir, 'reimbursement')
     : path.resolve(moduleDir, '../../../../ictrek.app/runtime/skills/reimbursement');
   agentSkills = await startAgentSkills({
+    mail: (await loadMail()).mailBridge(),
     root, reimbursement, hosts: loadHosts, ssh, approveSsh,
     async call(host, route, options) {
       return client(host, route, { ...options, token: await platformToken(host) });
@@ -472,6 +485,8 @@ export async function configureVosAsr() {
 
 let mini;
 export function updateControlLocale(locale) {
+  mailLocale = locale;
+  mailModule?.updateLocale(locale);
   mini?.updateLocale(locale);
 }
 export async function showMiniSkydive(directory, locale) {
@@ -481,7 +496,7 @@ export async function showMiniSkydive(directory, locale) {
 }
 
 export function isVosWindow(window) {
-  return mini?.ownsMini(window) || window === manager || [...instances.values()].includes(window);
+  return mailModule?.owns(window) || mini?.ownsMini(window) || window === manager || [...instances.values()].includes(window);
 }
 
 let updateTask;

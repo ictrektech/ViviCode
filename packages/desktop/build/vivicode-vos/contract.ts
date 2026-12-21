@@ -2,6 +2,7 @@ export interface VivicodeLanHostContract {
   /** Open or focus the desktop-owned host manager. Requires Electron ready. */
   showVosHosts(): void;
   updateControlLocale(locale: string): void;
+  showOpenMail(locale: string): Promise<void>;
   showMiniSkydive(directory: string, locale: string): Promise<void>;
   checkUpdates(locale: string): Promise<void>;
   /** Start or return the current private loopback voice bridge. */

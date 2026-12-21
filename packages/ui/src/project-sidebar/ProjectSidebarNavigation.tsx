@@ -1,4 +1,6 @@
-import { Blocks, CalendarClock } from "lucide-react";
+import { Blocks, CalendarClock, Mail } from "lucide-react";
+import { DesktopCommandIds, ZCODE_PRODUCT_FLAVOR } from "@zcode/shared";
+import { usePlatform } from "@/hooks/usePlatform.js";
 import { memo } from "react";
 import { TID_AUTOMATIONS_OPEN } from "@zcode/shared/test-ids";
 import type { ProjectSidebarProps } from "@/project-sidebar/contract.js";
@@ -16,6 +18,7 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
 }: {
   props: Pick<
     ProjectSidebarProps,
+    | "isDesktop"
     | "isWebRemoteControl"
     | "onOpenAutomations"
     | "automationsActive"
@@ -29,7 +32,8 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
   >;
   onCreate(): void;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl, locale } = useZCodeIntl();
+  const platform = usePlatform();
   const deviceNavigation = props.webRemoteControlWorkspaceSwitcher?.deviceNavigation;
   return (
     <div
@@ -52,6 +56,19 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
         >
           <CalendarClock className="size-4" />
           {intl.formatMessage({ id: "workspace.openScheduledSettings" })}
+        </Button>
+      ) : null}
+      {props.isDesktop && !props.isWebRemoteControl && ZCODE_PRODUCT_FLAVOR === "vivicode" ? (
+        <Button
+          variant="ghost"
+          size="lg"
+          className="w-full justify-start gap-2"
+          data-testid="openmail-sidebar-open"
+          onClick={() => void platform.executeDesktopCommand(DesktopCommandIds.OpenMail).catch(() =>
+            window.alert(locale.startsWith("zh") ? "无法打开邮箱" : "Unable to open Mail"))}
+        >
+          <Mail className="size-4" />
+          {locale.startsWith("zh") ? "邮箱" : "Mail"}
         </Button>
       ) : null}
       {!props.isWebRemoteControl ? (

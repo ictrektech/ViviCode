@@ -41,7 +41,7 @@ async function diagnostics(api) {
   return { system, usage, apps, p2p };
 }
 
-export async function startAgentSkills({root, reimbursement, hosts, call, approve, ssh, approveSsh, approveRepair = async () => false}) {
+export async function startAgentSkills({mail, root, reimbursement, hosts, call, approve, ssh, approveSsh, approveRepair = async () => false}) {
   const dir = join(root, 'skills');
   const local = join(dir, 'reimbursement');
   await mkdir(local, {recursive:true, mode:0o700});
@@ -63,6 +63,7 @@ export async function startAgentSkills({root, reimbursement, hosts, call, approv
       res.end(JSON.stringify(data));
     };
     try {
+      if (mail && req.url === '/openmail') return await mail.handle(req,send);
       const item = index.get(req.url);
       if (!item || req.headers.origin || req.headers.authorization !== 'Bearer '+item.key) return send(403,{error:'denied'});
       const host = (await hosts()).find(h => h.id === item.id && (item.ssh || h.password) && h.origin === item.origin && h.username === item.username);
@@ -141,6 +142,7 @@ export async function startAgentSkills({root, reimbursement, hosts, call, approv
   });
   await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
   server.unref();
+  await mail?.install(root,dir,server.address().port);
   let tail = Promise.resolve();
   function refresh() {
     tail = tail.catch(()=>{}).then(async () => {
