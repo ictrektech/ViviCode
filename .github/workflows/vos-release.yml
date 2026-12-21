@@ -12,6 +12,9 @@ concurrency:
   group: zcode-paired-release-${{ github.ref_type }}
   cancel-in-progress: false
 
+env:
+  DEFER_STORE_TAG: vos-zcode-v4.2.0-vos.32
+
 jobs:
   vos-package:
     if: github.ref_type == 'tag'
@@ -45,12 +48,9 @@ jobs:
               raise SystemExit("Feishu release secrets are missing")
           (Path.home() / ".feishu.components.json").write_text(json.dumps(payload))
           PY
-      - name: Connect to the VOS App Store
-        env:
-          APPSTORE_IP: ${{ secrets.APPSTORE_IP }}
-          APPSTORE_TOKEN: ${{ secrets.APPSTORE_TOKEN }}
-        run: bash ictrek.app/scripts/appstore_tunnel.sh open
       - name: Build and validate pull package
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: ./ictrek.app/scripts/package.sh
       - name: Upload VOS package
         uses: actions/upload-artifact@v6
@@ -58,11 +58,6 @@ jobs:
           name: vos-package
           path: ictrek.app/dist/zcode_*_pull.tar
           if-no-files-found: error
-      - name: Close VOS App Store connection
-        if: always()
-        env:
-          APPSTORE_IP: ${{ secrets.APPSTORE_IP }}
-        run: bash ictrek.app/scripts/appstore_tunnel.sh close
 
   desktop:
     name: ViviCode ${{ matrix.platform }} ${{ matrix.arch }}
@@ -296,21 +291,23 @@ jobs:
             gh release upload "$tag" "release-assets/$asset" --clobber
           done
       - name: Connect to VOS App Store
-        if: steps.release.outputs.already_published != 'true'
+        if: github.ref_name != env.DEFER_STORE_TAG && steps.release.outputs.already_published != 'true'
         env:
           APPSTORE_IP: ${{ secrets.APPSTORE_IP }}
           APPSTORE_TOKEN: ${{ secrets.APPSTORE_TOKEN }}
         run: bash ictrek.app/scripts/appstore_tunnel.sh open
-      - name: Publish paired release
-        if: steps.release.outputs.already_published != 'true'
+      - name: Publish to the stable VOS channel
+        if: github.ref_name != env.DEFER_STORE_TAG && steps.release.outputs.already_published != 'true'
         run: |
           set -euo pipefail
           curl -fsS --max-time 300 -F "package=@release-assets/zcode_${PACKAGE_VERSION}_pull.tar" \
             -F force=true -F channel=stable http://127.0.0.1:18899/api/appstore/apps |
             python3 -c 'import json,sys; p=json.load(sys.stdin); d=p.get("data") or {}; sys.exit(0 if p.get("code")==0 and d.get("channel")=="stable" and d.get("version")==sys.argv[1] else "VOS App Store did not confirm the stable release")' "$PACKAGE_VERSION"
-          gh release edit "$RELEASE_TAG" --draft=false --latest
+      - name: Publish paired GitHub release
+        if: steps.release.outputs.already_published != 'true'
+        run: gh release edit "$RELEASE_TAG" --draft=false --latest
       - name: Close VOS App Store connection
-        if: always()
+        if: always() && github.ref_name != env.DEFER_STORE_TAG
         env:
           APPSTORE_IP: ${{ secrets.APPSTORE_IP }}
         run: bash ictrek.app/scripts/appstore_tunnel.sh close

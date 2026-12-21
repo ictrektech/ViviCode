@@ -321,3 +321,5 @@ In Settings → General → VOS hosts and operations, use HTTPS port 1180 or its
 首次使用保留「演练模式」，点击「启动」，确认模型后输入任务或开启语音。需要实际操作时先停止控制台，关闭演练模式后重新启动。macOS 请允许屏幕录制和辅助功能，使用语音还需授权麦克风。Windows 请允许桌面应用使用麦克风，权限较高的窗口可能拒绝操作。屏幕截图会发给选中的视觉模型，远程识别时语音会发给所选语音服务。运行目录可能保存截图与转录。关闭控制台即可停止采集。此桌面功能不开放公共控制 API。
 
 「运行服务连接」留空时使用内置服务。连接受信任的外部 MiniSkydive 服务时，填写 `wss://example.org/v1/session` 并点击「重新连接」。明文 WebSocket 仅限本机回环地址。外部服务接收指令和语音，使用自己的模型和受控设备。停止会话并清空地址即可切回内置服务。
+
+The paired GitHub release for `vos-zcode-v4.2.0-vos.32` defers VOS App Store publication during maintenance. Use the exact published `_pull.tar` and verify its GitHub asset digest before later store submission. Packaging resolves V-Scheduler from its latest published GitHub Release.
