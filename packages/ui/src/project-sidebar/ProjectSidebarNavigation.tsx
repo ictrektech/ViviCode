@@ -34,6 +34,7 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
 }) {
   const { intl, locale } = useZCodeIntl();
   const platform = usePlatform();
+  const mail = (globalThis as { viviOpenMail?: (locale: string) => void }).viviOpenMail;
   const deviceNavigation = props.webRemoteControlWorkspaceSwitcher?.deviceNavigation;
   return (
     <div
@@ -58,13 +59,13 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
           {intl.formatMessage({ id: "workspace.openScheduledSettings" })}
         </Button>
       ) : null}
-      {props.isDesktop && !props.isWebRemoteControl && ZCODE_PRODUCT_FLAVOR === "vivicode" ? (
+      {!props.isWebRemoteControl && (mail || (props.isDesktop && ZCODE_PRODUCT_FLAVOR === "vivicode")) ? (
         <Button
           variant="ghost"
           size="lg"
           className="w-full justify-start gap-2"
           data-testid="openmail-sidebar-open"
-          onClick={() => void platform.executeDesktopCommand(DesktopCommandIds.OpenMail).catch(() =>
+          onClick={() => mail ? mail(locale) : void platform.executeDesktopCommand(DesktopCommandIds.OpenMail).catch(() =>
             window.alert(locale.startsWith("zh") ? "无法打开邮箱" : "Unable to open Mail"))}
         >
           <Mail className="size-4" />

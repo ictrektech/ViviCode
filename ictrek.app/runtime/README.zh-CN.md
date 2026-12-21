@@ -302,3 +302,11 @@ UTF-16 代码单元，请求体上限 16 KiB。响应为
 或服务是否可用，遇到 429 可稍后重试。502 `hybrag_unavailable` 或
 `hybrag_request_failed` 表示上游不可用或响应异常。网关限制上游请求时间，
 响应均设置 `Cache-Control: no-store`。
+
+## 邮箱
+
+登录 VOS 后在左侧点击「邮箱」。用完整邮箱地址添加账户，收件箱、搜索、写信和账户设置在同一窗口内。ictrek.com 自动使用阿里企业邮的 imap.qiye.aliyun.com:993 和 smtp.qiye.aliyun.com:465，均启用 TLS。登录失败时检查客户端访问权限与授权码。授权码只在邮箱中输入。窗口跟随应用的中文或英文设置。返回聊天后可以说「查找今天的报价并起草回复，先不要发送」。点击提示进入邮箱，检查每次草稿更新。未配置时点击「添加邮箱账户」或「检查账户」，填写地址、登录名和授权码。每次确认发送前都要选择发件账户，即使只配置了一个邮箱。确认前仔细核对收件人和正文。关闭会话后请重新登录。每个 VOS 用户的数据独立存储，桌面账户不会自动复制到 VOS。
+
+### 邮箱接口
+
+在邮箱设置的「外观」中查看说明。网页在当前应用下向 POST /app/com.ictrek.zcode/_vos/mail/rpc 发送 application/json，使用当前登录 Cookie 和同源 Origin，正文上限 1 MiB。必填 name 为操作名，args 为可省略的位置参数数组（默认 []）。例如 {"name":"accounts:list"} 返回 {"value":[]} 或当前账户列表。GET /app/com.ictrek.zcode/_vos/mail/status 返回 phase（无活动时为 null，其他值为 setup、writing、review、approval、credentials、sending、sent、cancelled、failed）。这两个路由仅供应用内部使用。聊天技能通过受保护的内部 POST /openmail 调用，使用 action 代替 name，help 列出可用操作。accounts:prepareSend 返回 choose_sender 或 configuration_required（add_account 或 repair_account）。draft:update 提交完整草稿并返回 draftId，draft:send 使用最新编号，需在邮箱中确认。未确认的请求在 180 秒后取消。出错时返回 error。400 检查参数或草稿编号，401 重新登录，403 检查来源，405 检查请求方法，413 缩小正文，502 检查服务器连接。发送状态不明时先检查已发送邮件。

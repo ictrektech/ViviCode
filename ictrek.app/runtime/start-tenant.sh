@@ -16,7 +16,7 @@ try {
   if (error.code !== "EEXIST") throw error;
 }
 JS
-for skill in vos-voice vos-ci reimbursement vos-operations vos-office vos-hybrag vos-image-studio vos-album vos-photocraft; do
+for skill in openmail vos-voice vos-ci reimbursement vos-operations vos-office vos-hybrag vos-image-studio vos-album vos-photocraft; do
   if [[ ! -e "$HOME/.zcode/skills/$skill" && ! -L "$HOME/.zcode/skills/$skill" ]]; then
     ln -s "$distribution/vos-skills/$skill" "$HOME/.zcode/skills/$skill"
   fi

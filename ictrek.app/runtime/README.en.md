@@ -361,3 +361,11 @@ or unavailable upstream. The gateway allows up to 30 seconds for the
 knowledge-base list and 60 seconds for a search, plus up to 25 seconds to
 exchange the VOS identity. The composer waits up to 90 seconds for a search.
 Responses include `Cache-Control: no-store`.
+
+## Mail
+
+Sign in to VOS and click Mail in the left sidebar. Add your full address to read, search, compose and manage accounts. An ictrek.com address selects Alibaba enterprise IMAP at imap.qiye.aliyun.com:993 and SMTP at smtp.qiye.aliyun.com:465 over TLS. Check client access and your app password if sign-in fails. Enter credentials only in Mail. The window follows the host language in Chinese and English. Return to chat and ask “Find today’s quotes and draft a reply without sending.” Open Mail when prompted and review the revisions, recipients and body before approval. Each VOS user has isolated mail storage. Desktop accounts are not copied to VOS.
+
+### Mail interface
+
+See Appearance in Mail settings. The web client posts application/json to POST /app/com.ictrek.zcode/_vos/mail/rpc under this app with the active session cookie and same-origin Origin. Limit the body to 1 MiB. Supply a name string and an optional positional args array (default []). For example {"name":"accounts:list"} returns {"value":[]} or the current accounts. GET /app/com.ictrek.zcode/_vos/mail/status returns phase (null when inactive, otherwise writing, review, approval, credentials, sending, sent, cancelled or failed). These routes are internal. The chat skill calls protected internal POST /openmail using action instead of name. Use help to list operations. draft:update replaces the full preview and returns draftId. draft:send needs the current ID and approval in Mail. Pending approvals expire after 180 seconds. Errors carry error. For 400 check arguments or draft ID, 401 sign in again, 403 check origin, 405 check the method, 413 reduce the body and 502 check connectivity. Check Sent before retrying an uncertain delivery.

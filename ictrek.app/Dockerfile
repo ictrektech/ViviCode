@@ -34,6 +34,15 @@ RUN pnpm typecheck
 FROM dependencies AS lint
 RUN pnpm lint
 
+FROM node:24.14.0-bookworm AS vos-mail
+WORKDIR /mail
+COPY --from=openmail-src /apps/desktop/ /source/apps/desktop/
+COPY --from=openmail-src /LICENSE /source/LICENSE
+COPY scripts/openmail/ ./
+COPY ictrek.app/openmail/ ./
+RUN python3 build.py /source vos "$(node -p process.arch)" && cp /usr/local/bin/node runtime/node \
+    && rm -rf runtime/out/preload && test -s runtime/out/renderer/index.html
+
 FROM node:24.14.0-bookworm-slim
 COPY --from=node-base /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
@@ -45,6 +54,7 @@ RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.l
     && /usr/local/office-python/bin/pip install --no-cache-dir python-pptx==1.0.2 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/.work/zcode /usr/local/lib/zcode
+COPY --from=vos-mail /mail/runtime /usr/local/lib/zcode/openmail
 COPY ictrek.app/runtime /usr/local/lib/zcode/vos
 COPY ictrek.app/runtime/skills /usr/local/lib/zcode/vos-skills
 RUN test -s /usr/local/lib/zcode/web/index.html \

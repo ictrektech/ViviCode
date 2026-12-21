@@ -35,3 +35,8 @@ packages/desktop/mock-cdn
 .env
 .env.*
 package-lock.json
+scripts/miniskydive
+mini-source
+freefall-source
+openmail-source
+scripts/openmail/runtime

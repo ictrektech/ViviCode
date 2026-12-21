@@ -73,6 +73,7 @@
 
 
   const base = "/app/com.ictrek.zcode/";
+  /* VOS_MAIL */
   const clientId = "com.ictrek.zcode";
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const bounded = promise => Promise.race([promise, sleep(10_000).then(() => {
