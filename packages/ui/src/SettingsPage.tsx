@@ -1672,10 +1672,10 @@ export function SettingsPage({
                         {groupIndex === 0 && isDesktop && ZCODE_PRODUCT_FLAVOR === "vivicode" ? (
                           <SettingsSidebarButton
                             icon={MonitorPlay}
-                            label="MiniSkydive"
+                            label="MiniSkydive / Freefall"
                             onClick={() => void platform.executeDesktopCommand(DesktopCommandIds.OpenMiniSkydive)}
                           >
-                            MiniSkydive
+                            MiniSkydive / Freefall
                           </SettingsSidebarButton>
                         ) : null}
                         {group.sections

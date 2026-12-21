@@ -217,6 +217,7 @@ import {
   runtimeApplicationName,
   isViviCodeRuntime,
   initializeViviCodeLanHost,
+  updateControlLocale,
   isViviCodeVosWindow,
   showViviCodeVosHosts,
   runtimeHomePath,
@@ -2955,6 +2956,7 @@ app.whenReady().then(async () => {
     applyReplyLanguage,
     applyApplicationLocale: async (locale) => {
       currentApplicationLocale = locale;
+      updateControlLocale(locale);
       applicationLocaleResolved = true;
       // Host 的 ZCode endpoint 请求以此为实时语言；setting.json 写入可能滞后或失败，不能作为来源。
       for (const child of windowHostProcessMap.values()) {

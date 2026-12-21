@@ -471,6 +471,9 @@ export async function configureVosAsr() {
 }
 
 let mini;
+export function updateControlLocale(locale) {
+  mini?.updateLocale(locale);
+}
 export async function showMiniSkydive(directory, locale) {
   const root = app.isPackaged ? process.resourcesPath : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../scripts');
   mini = await import(pathToFileURL(path.join(root, 'miniskydive', 'main.mjs')).href);

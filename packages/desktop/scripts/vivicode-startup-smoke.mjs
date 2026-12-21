@@ -102,6 +102,16 @@ try {
       await page.getByTestId("settings-locale-select-item-" + locale).click({ timeout: 10000 });
       await page.getByTestId("settings-section-nav-computerUse").click({ timeout: 10000 });
       await capture("control");
+      const popup = app.waitForEvent("window", { timeout: 15000 });
+      await page.getByText("MiniSkydive / Freefall", { exact: true }).first().click({ timeout: 10000 });
+      const controls = await popup;
+      const engine = controls.locator("#models select").first();
+      await engine.selectOption("freefall", { timeout: 20000 });
+      await controls.getByText(locale === "zh-CN" ? "控制引擎" : "Control engine", { exact: false }).first().waitFor({ timeout: 10000 });
+      if ((await engine.inputValue()) !== "freefall") throw new Error("Control engine selection failed");
+      await controls.screenshot({ path: join(process.env.RUNNER_TEMP, "guide", locale + "-engines.png") });
+      await controls.close();
+      await page.bringToFront();
       await page.getByTestId("settings-back-button").click({ timeout: 10000 });
       await page.getByTestId("login-trigger").click({ timeout: 10000 });
       await page.getByTestId("login-menu-item").waitFor({ timeout: 10000 });

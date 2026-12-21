@@ -104,6 +104,10 @@ export async function checkViviCodeUpdates(locale: string) {
   await viviCodeLanHost.checkUpdates(locale);
 }
 
+export function updateControlLocale(locale: string) {
+  viviCodeLanHost?.updateControlLocale(locale);
+}
+
 export async function showMiniSkydive(locale: string) {
   await viviCodeLanHost?.showMiniSkydive(getAppConfigDir(), locale);
 }
