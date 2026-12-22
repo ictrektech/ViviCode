@@ -1,7 +1,7 @@
 import { Blocks, CalendarClock, Mail } from "lucide-react";
 import { DesktopCommandIds, ZCODE_PRODUCT_FLAVOR } from "@zcode/shared";
 import { usePlatform } from "@/hooks/usePlatform.js";
-import { memo } from "react";
+import { memo, useEffect, useRef, useSyncExternalStore } from "react";
 import { TID_AUTOMATIONS_OPEN } from "@zcode/shared/test-ids";
 import type { ProjectSidebarProps } from "@/project-sidebar/contract.js";
 import { Button } from "@/components/ui/button.js";
@@ -9,6 +9,17 @@ import { NewTaskButtonGroup } from "@/NewTaskButtonGroup.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { WebRemoteControlDeviceHeader } from "@/web-remote-control/WebRemoteControlDeviceHeader.js";
 import { NavPrimarySlot } from "@/extension-slots/index.js";
+
+function subscribeMail(notify: () => void) {
+  window.addEventListener("vivi-mail-change", notify);
+  return () => window.removeEventListener("vivi-mail-change", notify);
+}
+
+const mailVisible = () => document.documentElement.hasAttribute("data-vivi-mail-open");
+
+export function useMailOpen() {
+  return useSyncExternalStore(subscribeMail, mailVisible, () => false);
+}
 
 /** 顶部导航只展示 Shell 的选中状态，路由仍由 Shell 唯一持有。 */
 // 展开偏好会更新侧栏父组件；导航按原 props 和稳定命令隔离，避免无关菜单跟随渲染。
@@ -34,7 +45,18 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
 }) {
   const { intl, locale } = useZCodeIntl();
   const platform = usePlatform();
+  // 邮箱也可从 Agent 打开，按实际挂载状态覆盖原页面的高亮。
+  const mailOpen = useMailOpen();
   const mail = (globalThis as { viviOpenMail?: (locale: string) => void }).viviOpenMail;
+  // 快捷键和命令面板不触发侧栏点击，目标变化时同样退出邮箱。
+  const destination = JSON.stringify([props.automationsActive, props.pluginStoreActive, props.workspaceIdentity]);
+  const previousDestination = useRef(destination);
+  useEffect(() => {
+    if (previousDestination.current !== destination) {
+      previousDestination.current = destination;
+      window.dispatchEvent(new Event("vivi-mail-dismiss"));
+    }
+  }, [destination]);
   const deviceNavigation = props.webRemoteControlWorkspaceSwitcher?.deviceNavigation;
   return (
     <div
@@ -49,8 +71,8 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
         <Button
           variant="ghost"
           size="lg"
-          className={`w-full justify-start gap-2 ${props.automationsActive ? "bg-selected text-foreground" : ""}`}
-          aria-pressed={props.automationsActive ?? false}
+          className={`w-full justify-start gap-2 ${!mailOpen && props.automationsActive ? "bg-selected text-foreground" : ""}`}
+          aria-pressed={!mailOpen && Boolean(props.automationsActive)}
           data-testid={TID_AUTOMATIONS_OPEN}
           // 点击事件不能进入业务导航的可选 automationId 参数。
           onClick={() => props.onOpenAutomations?.()}
@@ -63,7 +85,8 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
         <Button
           variant="ghost"
           size="lg"
-          className="w-full justify-start gap-2"
+          className={`w-full justify-start gap-2 ${mailOpen ? "bg-selected text-foreground" : ""}`}
+          aria-pressed={mailOpen}
           data-testid="openmail-sidebar-open"
           onClick={() => mail ? mail(locale) : void platform.executeDesktopCommand(DesktopCommandIds.OpenMail).catch(() =>
             window.alert(locale.startsWith("zh") ? "无法打开邮箱" : "Unable to open Mail"))}
@@ -76,8 +99,8 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
         <Button
           variant="ghost"
           size="lg"
-          className={`w-full justify-start gap-2 ${props.pluginStoreActive ? "bg-selected text-foreground" : ""}`}
-          aria-pressed={props.pluginStoreActive ?? false}
+          className={`w-full justify-start gap-2 ${!mailOpen && props.pluginStoreActive ? "bg-selected text-foreground" : ""}`}
+          aria-pressed={!mailOpen && Boolean(props.pluginStoreActive)}
           data-testid="plugin-store-sidebar-open"
           onClick={() => props.onOpenPluginStore?.()}
         >

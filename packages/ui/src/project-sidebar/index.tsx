@@ -53,7 +53,7 @@ import { ProjectEditor } from "@/project-sidebar/ProjectEditor.js";
 import { RemoteProjectPicker } from "@/project-sidebar/RemoteProjectPicker.js";
 import { ProjectSections } from "@/project-sidebar/ProjectSections.js";
 import { ProjectSidebarListHeader } from "@/project-sidebar/ProjectSidebarListHeader.js";
-import { ProjectSidebarNavigation } from "@/project-sidebar/ProjectSidebarNavigation.js";
+import { ProjectSidebarNavigation, useMailOpen } from "@/project-sidebar/ProjectSidebarNavigation.js";
 import { HomeOnlyWorkspaceRows } from "@/project-sidebar/HomeOnlyWorkspaceRows.js";
 import { WorkspaceSidebarFooter } from "@/WorkspaceSidebarFooter.js";
 import { SidebarBottomActivity } from "@/sidebar-activity/SidebarBottomActivity.js";
@@ -203,11 +203,12 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
     mobileView?.activeWorkspaceKey && mobileView.activeTaskId
       ? `${mobileView.activeWorkspaceKey}:${mobileView.activeTaskId}`
       : null;
+  const mailOpen = useMailOpen();
   const taskPresentation = useMemo(
     () => ({
       revealTask: reveal,
       isWebRemoteControl: props.isWebRemoteControl,
-      activeWorkspaceKey: props.workspaceIdentity?.trim() || props.workspacePath,
+      activeWorkspaceKey: mailOpen ? undefined : props.workspaceIdentity?.trim() || props.workspacePath,
       mobileActiveTaskKey,
       onPin: pin,
       onOpenTaskFiles: openTaskFiles,
@@ -217,6 +218,7 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
       props.isWebRemoteControl,
       props.workspacePath,
       props.workspaceIdentity,
+      mailOpen,
       mobileActiveTaskKey,
       pin,
       openTaskFiles,
@@ -312,7 +314,7 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
   return (
     <ProjectTaskListContext.Provider value={taskPresentation}>
       <SidebarTooltipProvider>
-        <aside data-vivi-sidebar=""
+        <aside data-vivi-sidebar="vivicode"
           ref={sidebarRef}
           data-testid={TID_SIDEBAR}
           className="flex h-full min-h-0 flex-col overflow-hidden"

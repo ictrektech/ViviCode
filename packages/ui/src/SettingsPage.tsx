@@ -384,6 +384,29 @@ export function SettingsPage({
     consumePendingSettingsSourceServerDetails,
   );
   const [pluginTab, setPluginTab] = useState(() => consumePendingSettingsPluginTab());
+  // 桌面面板覆盖普通分区，保留原分区供返回使用，只有当前可见项高亮。
+  const [desktopPane, setDesktopPane] = useState<"mini" | "vos" | null>(null);
+  const settingsFrame = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const frame = settingsFrame.current;
+    if (!frame || !desktopPane) return;
+    let cancelled = false;
+    const dismiss = () => setDesktopPane(null);
+    frame.addEventListener("vivi-pane-closed", dismiss);
+    // 在 React 提交目标分区后再打开，避免异步加载完成时盖住用户新选的分区。
+    const command =
+      desktopPane === "mini" ? DesktopCommandIds.OpenMiniSkydive : DesktopCommandIds.OpenVosHosts;
+    void platform.executeDesktopCommand(command).catch((error) => {
+      if (cancelled) return;
+      dismiss();
+      logger.warn("[SettingsPage] 打开桌面设置失败", { error });
+    });
+    return () => {
+      cancelled = true;
+      frame.removeEventListener("vivi-pane-closed", dismiss);
+      frame.dispatchEvent(new Event("vivi-dismiss-pane"));
+    };
+  }, [desktopPane, platform]);
   const settingsNavRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const nav = settingsNavRef.current;
@@ -395,7 +418,7 @@ export function SettingsPage({
     nav
       .querySelector<HTMLElement>('[aria-current="page"]')
       ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [activeSection]);
+  }, [activeSection, desktopPane]);
 
   // Linux 关闭驻留托盘能力查询（spec：docs/desktop/linux-close-to-tray.md）：打开设置页时
   // 经 platform IPC 触发 main 侧探测（带 stale 缓存），用户装完 AppIndicator 扩展重开
@@ -724,6 +747,7 @@ export function SettingsPage({
   const requestMigrationDialog = useZCodeStore((state) => state.requestOnboardingDialog);
   const setActiveSettingsSection = useCallback(
     (section: SettingsSectionId, fallbackSection: SettingsSectionId = activeSection) => {
+      setDesktopPane(null);
       const resolvedSection = resolveSettingsSection(section, fallbackSection);
       setSearchTarget(null);
       setActiveSection(resolvedSection);
@@ -1673,7 +1697,10 @@ export function SettingsPage({
                           <SettingsSidebarButton
                             icon={MonitorPlay}
                             label="MiniSkydive / Freefall"
-                            onClick={() => void platform.executeDesktopCommand(DesktopCommandIds.OpenMiniSkydive)}
+                            active={desktopPane === "mini"}
+                            aria-current={desktopPane === "mini" ? "page" : undefined}
+                            data-settings-section-nav="mini"
+                            onClick={() => setDesktopPane("mini")}
                           >
                             MiniSkydive / Freefall
                           </SettingsSidebarButton>
@@ -1681,7 +1708,7 @@ export function SettingsPage({
                         {group.sections
                           .filter(({ id }) => isSettingsSectionAvailable(id, Boolean(isDesktop)))
                           .map(({ id, icon: Icon, titleId }) => {
-                            const isActive = activeSection === id;
+                            const isActive = desktopPane !== "mini" && activeSection === id;
                             const label = intl.formatMessage({ id: titleId });
 
                             return (
@@ -1759,6 +1786,8 @@ export function SettingsPage({
               )}
             />
             <div
+              ref={settingsFrame}
+              data-requested-pane={desktopPane ?? ""}
               data-settings-panel-frame="true"
               className={cn(
                 "relative flex flex-col min-h-0 h-full border border-border bg-background",
@@ -1857,7 +1886,7 @@ export function SettingsPage({
                             <div className="flex flex-wrap gap-2">
                               <Button
                                 variant="outline"
-                                onClick={() => void platform.executeDesktopCommand(DesktopCommandIds.OpenVosHosts)}
+                                onClick={() => setDesktopPane("vos")}
                               >
                                 {locale.startsWith("zh") ? "VOS 主机与运维" : "VOS hosts and operations"}
                               </Button>

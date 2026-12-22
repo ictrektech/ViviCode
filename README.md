@@ -316,6 +316,10 @@ In Settings → General → VOS hosts and operations, use HTTPS port 1180 or its
 
 ## MiniSkydive / Freefall
 
+桌面控制打开时，侧栏选中「MiniSkydive / Freefall」。点「返回」回到之前的设置项，或直接选择其他设置。VOS 主机位于「常规」下。此操作仅涉及桌面导航，公开 API 不变。
+
+Desktop control highlights MiniSkydive / Freefall. Use Back to restore the previous section or select another setting directly. VOS hosts is under General. Desktop navigation only, with no public API changes.
+
 桌面版在「设置 → MiniSkydive / Freefall」分别选择引擎、视觉模型和语音识别，点击保存。可选主应用已连接的兼容视觉模型、VOS 主机的 V-Scheduler 模型（含 auto），也可手动填写各自的接口、模型和密钥。截图会发往选定模型。账号失效或主机离线时请重新登录或连接，再重新加载列表。已关联模型不会改用手动备用地址。启动时主窗口保持可见。此设置不增加公共控制 API。
 
 On desktop, open Settings → MiniSkydive / Freefall, select each engine, choose vision and speech models, then save. Use compatible connected app models, V-Scheduler models from a VOS host (including auto), or a separate manual endpoint, model and key per engine. Screenshots go to the selected model. Sign in or reconnect and reload if unavailable. Linked models never switch to a manual fallback. The main window stays visible. This setting adds no public control API.
@@ -346,6 +350,12 @@ The paired GitHub release for `vos-zcode-v4.2.0-vos.32` defers VOS App Store pub
 
 打开已启用的计划任务，选择「导入邮箱日历」，核对邮箱、日历和时间后确认。仅写入任务名称和下次执行时间，时长 30 分钟。同一任务再次导入同一日历会更新该日程。改动及停用任务后不会自动同步或删除日程。
 
+报销时可以提供自己的 XLSX 表格，未指定时使用 ictrek 模板。不同版式先核对工作表和填入位置。打包后没有收件人时会询问一次，之后沿用本账户保存的报销邮箱。说「这次发给…」仅覆盖本次，说「以后报销改发给…」更新默认地址。发送前仍须确认发件账户和邮件内容。
+
+Supply an XLSX expense form or use the bundled ictrek template. Review cell locations for custom layouts. After packaging, the first recipient is remembered for this account. A one-off address leaves the saved recipient unchanged. Ask to change the default explicitly. Confirm the sender and message before sending.
+
+打开邮箱时，侧栏只选中「邮箱」。返回后恢复原页面，也可以直接选择其他页面。此导航操作不改变公开 API。
+
 点击左侧「邮箱」打开 Vivi Mail，添加账户后即可收信、搜索、撰写和管理文件夹。界面跟随主应用语言（中文或英文）。切换语言时，自建文件夹保留原名。使用 ictrek.com 完整邮箱地址时自动选择阿里企业邮，IMAP 用 imap.qiye.aliyun.com 的 993 端口，SMTP 用 smtp.qiye.aliyun.com 的 465 端口，均启用 TLS。登录失败时检查客户端访问权限与授权码。只在邮箱窗口输入密码或授权码。
 
 准备发信时若提示配置，请点击「添加邮箱账户」或「检查账户」，在邮箱中补齐地址、登录名和授权码，再回到聊天继续。每次发送都需要手动选择发件邮箱，即使只配置了一个账户。
@@ -359,6 +369,8 @@ Mail opens to the right of the sidebar. Select Back to chat or a conversation to
 Mail uses CitrusMail. Custom folder names stay unchanged when you switch languages. Sign in again after switching clients. Local accounts and drafts from the old client are not migrated. Configure the provider’s CalDAV and CardDAV addresses in account settings to manage events and contacts from chat. These features require provider support.
 
 On an enabled scheduled task, choose Add to mail calendar and confirm the mailbox, calendar and time. Only the title and next run are imported as a 30-minute event. Repeating the import into the same calendar updates that event. Editing or disabling a task does not automatically update or delete calendar entries.
+
+While Mail is open, only Mail is selected in primary navigation. Go back to restore the previous page or select another destination. Public APIs are unchanged.
 
 Open Mail in the left sidebar to add accounts, read, search, compose and organize messages in Vivi Mail. The interface follows the host language (Chinese or English). Full ictrek.com addresses select Alibaba enterprise mail over TLS using imap.qiye.aliyun.com on 993 and smtp.qiye.aliyun.com on 465. If sign-in fails, check client access and your app password. Enter credentials only in Mail.
 

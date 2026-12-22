@@ -1,10 +1,14 @@
 import {BrowserWindow,WebContentsView} from 'electron'
 
 // The renderer supplies layout only. File paths and privileged preloads stay in main.
-function watchSettings(title,back) {
+function watchSettings(title,back,id) {
   const area=document.querySelector('[data-settings-panel-frame],.settings-shell .settings-content')
     || document.querySelector('[data-vivi-sidebar]')
   if(!area)return false
+  // ViviCode 的设置切换可能早于异步命令抵达，不能在工作区或新分区重新挂载旧请求。
+  const kind=title.startsWith('VOS')?'vos':'mini'
+  if(area.dataset.viviSidebar==='vivicode' ||
+     (area.hasAttribute('data-requested-pane') && area.dataset.requestedPane!==kind))return 'cancelled'
   window.viviSettingsPane?.close()
   window.viviMailDock?.close()
   const fallback=area.hasAttribute('data-vivi-sidebar')
@@ -20,7 +24,7 @@ function watchSettings(title,back) {
   if(dialog){
     Object.assign(header.style,{position:'absolute',zIndex:'1',background:'var(--ds-bg-primary)',color:'var(--ds-text-primary)'})
     dialog.append(header)
-    window.dispatchEvent(new CustomEvent('vivi-settings-pane',{detail:title.startsWith('VOS')?'vos':'mini'}))
+    window.dispatchEvent(new CustomEvent('vivi-settings-pane',{detail:kind}))
   }else document.body.append(header)
   let closed=false, next, waiting
   function notify(value){
@@ -47,11 +51,14 @@ function watchSettings(title,back) {
     removeEventListener('resize',layout)
     document.removeEventListener('click',leave,true)
     document.removeEventListener('keydown',escape,true)
+    area.removeEventListener('vivi-dismiss-pane',close)
     header.remove()
+    if(area.dataset.requestedPane===kind)area.dispatchEvent(new Event('vivi-pane-closed'))
     if(dialog)window.dispatchEvent(new CustomEvent('vivi-settings-pane',{detail:null}))
     notify(null)
   }
-  window.viviSettingsPane={close, read(){
+  area.addEventListener('vivi-dismiss-pane',close)
+  window.viviSettingsPane={id,close, read(){
     if(closed)return null
     if(next){const r=next;next=undefined;return r}
     return new Promise(resolve=>{waiting=resolve})
@@ -64,12 +71,15 @@ function watchSettings(title,back) {
   return true
 }
 
+let paneSequence=0
 export async function settingsPane(title,locale,preferences,load,onClose){
   const host=BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows().find(w=>w.isVisible())
   if(!host)throw Error('Open the main workspace first')
   const page=host.webContents
   const label=locale?.startsWith('zh')?'返回':'Back'
-  const ready=await page.executeJavaScript('('+watchSettings.toString()+')('+JSON.stringify(title)+','+JSON.stringify(label)+')')
+  const id=++paneSequence
+  const ready=await page.executeJavaScript('('+watchSettings.toString()+')('+JSON.stringify(title)+','+JSON.stringify(label)+','+id+')')
+  if(ready==='cancelled')return
   if(!ready)throw Error('Open Settings first')
   const view=new WebContentsView({webPreferences:{...preferences,sandbox:true,contextIsolation:true,nodeIntegration:false}})
   const wc=view.webContents
@@ -86,7 +96,9 @@ export async function settingsPane(title,locale,preferences,load,onClose){
   host.once('closed',close)
   page.once('did-navigate',close)
   wc.once('destroyed',close)
-  const script='window.viviSettingsPane?.read()'
+  // 旧视图的布局循环不能读走新视图的尺寸或关闭新视图。
+  const current='window.viviSettingsPane?.id==='+id
+  const script=current+' && window.viviSettingsPane.read()'
   async function layout(){
     const rect=await page.executeJavaScript(script)
     if(!rect||closed){close();return false}
@@ -102,7 +114,7 @@ export async function settingsPane(title,locale,preferences,load,onClose){
   }catch(e){
     if(closed)return
     close()
-    await page.executeJavaScript('window.viviSettingsPane?.close()').catch(()=>{})
+    await page.executeJavaScript(current+' && window.viviSettingsPane.close()').catch(()=>{})
     throw e
   }
 }

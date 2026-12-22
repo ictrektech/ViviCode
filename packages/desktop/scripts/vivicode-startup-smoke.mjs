@@ -90,6 +90,26 @@ try {
   await page.getByTestId("task-settings-button").click({ timeout: 15000 });
   await page.getByTestId("settings-page").waitFor({ state: "visible", timeout: 15000 });
   if (await login.isVisible()) throw new Error("Model settings redirected to official login");
+  const checkSelection = async (section) => {
+    await page.waitForFunction((expected) => {
+      const selected = document.querySelectorAll('[data-settings-section-nav][aria-current="page"]');
+      return selected.length === 1 && selected[0].dataset.settingsSectionNav === expected;
+    }, section, { timeout: 10000 });
+  };
+  // 从外观进入桌面控制，再点同一个普通分区，必须真正移除原生面板。
+  const appearance = page.getByTestId("settings-section-nav-appearance");
+  await appearance.click({ timeout: 10000 });
+  await checkSelection("appearance");
+  const nextPane = page.context().waitForEvent("page", { timeout: 15000 });
+  await page.locator('[data-settings-section-nav="mini"]').click({ timeout: 10000 });
+  const embedded = await nextPane;
+  await embedded.getByRole("button", { name: "Freefall", exact: true }).click({ timeout: 20000 });
+  await checkSelection("mini");
+  const removed = embedded.waitForEvent("close", { timeout: 10000 });
+  await appearance.click({ timeout: 10000 });
+  await removed;
+  await checkSelection("appearance");
+  console.log("Desktop settings selection and native view teardown passed");
   if (process.env.TARGET_ARCH === "arm64" && process.platform === "darwin") {
     // Only the isolated empty profile is captured. Never start OAuth or fill credentials.
     for (const locale of ["zh-CN", "en-US"]) {
@@ -111,8 +131,11 @@ try {
       });
       await engines.getByRole("button", { name: "Freefall", exact: true }).click({ timeout: 20000 });
       await engines.getByRole("button", { name: "Freefall", exact: true, pressed: true }).waitFor({ timeout: 10000 });
+      await checkSelection("mini");
+      await capture("settings-nav");
       await controls.screenshot({ path: join(process.env.RUNNER_TEMP, "guide", locale + "-engines.png") });
       await page.getByTestId("settings-section-nav-general").click({ timeout: 10000 });
+      await checkSelection("general");
       await page.bringToFront();
       await page.getByTestId("settings-back-button").click({ timeout: 10000 });
       await page.getByTestId("login-trigger").click({ timeout: 10000 });
