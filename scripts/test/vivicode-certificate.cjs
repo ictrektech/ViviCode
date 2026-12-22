@@ -34,9 +34,15 @@ async function exercise() {
   await once(server, "listening");
   try {
     const { showVosHosts } = await import("../../packages/desktop/build/vivicode-vos/vivi-vos-hosts.mjs");
-    showVosHosts();
-    const page = BrowserWindow.getAllWindows()[0].webContents;
-    await once(page, "did-finish-load");
+    const workspace = new BrowserWindow({ width: 1100, height: 760 });
+    const panel = '<section data-settings-panel-frame style="position:fixed;inset:0 0 0 240px"></section>';
+    await workspace.loadURL("data:text/html," + encodeURIComponent(panel));
+    await showVosHosts();
+    assert.equal(BrowserWindow.getAllWindows().length, 1);
+    assert.equal(workspace.contentView.children.length, 1);
+    const view = workspace.contentView.children[0];
+    assert.equal(view.getBounds().x, 240);
+    const page = view.webContents;
     const request = (command, data = {}) =>
       page.executeJavaScript(`window.viviVos.request(${JSON.stringify(command)}, ${JSON.stringify(data)})`);
     const host = { origin: "127.0.0.1:" + server.address().port, username: "fixture", password: "fixture" };
