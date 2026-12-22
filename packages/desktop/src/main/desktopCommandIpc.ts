@@ -10,6 +10,14 @@ export function registerDesktopCommandIpcHandler(options: {
     warn: (...args: unknown[]) => void;
   };
 }): void {
+  ipcMain.handle("vivi:calendar-import", async (event, locale: string, task: unknown) => {
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    if (!owner || owner.webContents !== event.sender || event.senderFrame !== event.sender.mainFrame) {
+      throw new Error("Local desktop required");
+    }
+    const { showOpenMail } = await import("./desktopRuntimeEnv.js");
+    await showOpenMail(locale, task);
+  });
   ipcMain.handle(PlatformChannels.ExecuteDesktopCommand, async (event, command: string) => {
     const senderWindow = BrowserWindow.fromWebContents(event.sender);
     const isKnownCommand = (Object.values(DesktopCommandIds) as string[]).includes(command);

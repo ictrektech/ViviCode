@@ -296,6 +296,9 @@ window.addEventListener("DOMContentLoaded", updateRendererProcessTitle, {
  * 凭据管理已迁移到 host process 的 ICredentialService，
  * 通过 MessagePort RPC 访问，不再经过此 bridge。
  */
+contextBridge.exposeInMainWorld("viviImportCalendar", (locale: string, task: unknown) =>
+  ipcRenderer.invoke("vivi:calendar-import", locale, task),
+);
 contextBridge.exposeInMainWorld("zcode", {
   executePreinstalledToolsCommand: async (command: PreinstalledToolsCommand): Promise<void> => {
     await ipcRenderer.invoke(

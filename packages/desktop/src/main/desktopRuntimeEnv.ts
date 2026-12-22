@@ -108,9 +108,9 @@ export function updateControlLocale(locale: string) {
   viviCodeLanHost?.updateControlLocale(locale);
 }
 
-export async function showOpenMail(locale: string) {
+export async function showOpenMail(locale: string, task?: unknown) {
   if (!viviCodeLanHost) throw new Error("ViviCode runtime unavailable");
-  await viviCodeLanHost.showOpenMail(locale);
+  await viviCodeLanHost.showOpenMail(locale, task);
 }
 
 export async function showMiniSkydive(locale: string) {

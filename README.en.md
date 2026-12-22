@@ -272,8 +272,20 @@ Leave **Runtime connection** blank to use the bundled service. To connect to a t
 
 ## Desktop mail
 
-Open Mail in the left sidebar to add accounts, read, search, compose and organize messages in OpenMail. The interface follows the host language (Chinese or English). Full ictrek.com addresses select Alibaba enterprise mail over TLS using imap.qiye.aliyun.com on 993 and smtp.qiye.aliyun.com on 465. If sign-in fails, check client access and your app password. Enter credentials only in Mail.
+Mail uses CitrusMail. Sign in again after switching clients. Local accounts and drafts from the old client are not migrated. Configure the provider’s CalDAV and CardDAV addresses in account settings to manage events and contacts from chat. These features require provider support.
+
+On an enabled scheduled task, choose Add to mail calendar and confirm the mailbox, calendar and time. Only the title and next run are imported as a 30-minute event. Repeating the import into the same calendar updates that event. Editing or disabling a task does not automatically update or delete calendar entries.
+
+Open Mail in the left sidebar to add accounts, read, search, compose and organize messages in Vivi Mail. The interface follows the host language (Chinese or English). Full ictrek.com addresses select Alibaba enterprise mail over TLS using imap.qiye.aliyun.com on 993 and smtp.qiye.aliyun.com on 465. If sign-in fails, check client access and your app password. Enter credentials only in Mail.
 
 If prompted, choose Add account or Check account, complete the email, login and app password in Mail and resume in chat. Explicitly select a sender at every send confirmation, even with one account.
 
-Ask in chat, “Find today’s quotes and draft a reply without sending.” Watch the preview update paragraph by paragraph. Check the sender, recipients, Cc and body before approving delivery. See Appearance in Mail settings for skill help. The desktop openmail skill uses bearer-authenticated loopback POST /openmail with JSON. Use `{"action":"help"}` for operations or `{"action":"accounts:list"}` for accounts. Supply ordered arguments in args. Use the latest temporary draftId from draft:update for draft:send or draft:discard. Previews do not sync to server drafts. Check Sent before retrying an uncertain delivery.
+Ask in chat, “Find today’s quotes and draft a reply without sending.” Watch the preview update paragraph by paragraph. Check the sender, recipients, Cc and body before approving delivery. The desktop openmail skill uses bearer-authenticated loopback POST /openmail with JSON. Use `{"action":"help"}` for operations or `{"action":"accounts:list"}` for accounts. Supply ordered arguments in args. Use the latest temporary draftId from draft:update for draft:send or draft:discard. Previews do not sync to server drafts. Check Sent before retrying an uncertain delivery.
+
+### Desktop controls and reimbursement mail
+
+In Settings → VOS hosts, search for a host, expand its apps or models, or use the actions menu to edit the connection. Add a host with the HTTPS address and VOS login. SSH and custom certificates are optional. In MiniSkydive / Freefall, select the engine and model, check permissions and start. Advanced settings include manual endpoints. These desktop layout changes leave the control APIs unchanged.
+
+Ask the agent to prepare a reimbursement email. After reviewing the report, confirm export with originals. The agent uses the latest verified ZIP (up to 16 MiB), drafts the subject and body and lists the enclosed files. In Mail, expand the workbook or receipt to check it. Download the original for unsupported formats. Changes require a new export. Configure the account in Mail, check the recipient and select and confirm the sender separately. Use contacts:search for recipients and settings:get for preferences. The current client has no provider address book or calendar API.
+
+For the openmail skill, pipe reimbursement.py mail --app ID --to finance@example.com --lang en --payload into its authenticated command. Omit --payload to inspect the summary. The draft:update argument accepts archive {name, base64} and returns a draftId. Pass that ID with revised text to retain the archive. A stale draft or unreadable ZIP returns invalid_draft or invalid_archive. Only draft:send after explicit approval can deliver the prepared draft.

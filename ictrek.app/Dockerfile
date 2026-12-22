@@ -36,12 +36,10 @@ RUN pnpm lint
 
 FROM node:24.14.0-bookworm AS vos-mail
 WORKDIR /mail
-COPY --from=openmail-src /apps/desktop/ /source/apps/desktop/
-COPY --from=openmail-src /LICENSE /source/LICENSE
+COPY --from=openmail-src / /source/
 COPY scripts/openmail/ ./
-COPY ictrek.app/openmail/ ./
 RUN python3 build.py /source vos "$(node -p process.arch)" && cp /usr/local/bin/node runtime/node \
-    && rm -rf runtime/out/preload && test -s runtime/out/renderer/index.html
+    && test -s runtime/server/index.mjs
 
 FROM node:24.14.0-bookworm-slim
 COPY --from=node-base /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt

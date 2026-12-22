@@ -415,7 +415,10 @@ function AutomationActionsMenu({
   onRestart,
   onDelete,
 }: AutomationActionsMenuProps) {
-  const { intl } = useZCodeIntl();
+  const { intl, locale } = useZCodeIntl();
+  const importCalendar = (globalThis as {
+    viviImportCalendar?: (lang: string, info: { id: string; title: string; at: number }) => Promise<void> | void;
+  }).viviImportCalendar;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -483,6 +486,19 @@ function AutomationActionsMenu({
             {intl.formatMessage({
               id: automation.enabled ? "automations.pause" : "automations.resume",
             })}
+          </DropdownMenuItem>
+        ) : null}
+        {importCalendar && automation.enabled && automation.nextRunAt && automation.lifecycleStatus === "active" ? (
+          <DropdownMenuItem disabled={busy} onSelect={() => {
+            if (automation.nextRunAt) {
+              void Promise.resolve(importCalendar(locale, {
+                id: "vivicode-" + automation.automationId,
+                title: automation.title,
+                at: automation.nextRunAt,
+              })).catch((error) => window.alert(String(error)));
+            }
+          }}>
+            {locale.startsWith("zh") ? "导入邮箱日历" : "Add to mail calendar"}
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuItem
