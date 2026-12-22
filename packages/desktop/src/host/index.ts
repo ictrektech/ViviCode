@@ -1,6 +1,6 @@
 import { resolvePreinstalledToolsRelease } from "@zcode/shared/preinstalled-tools";
 import { resolvePreinstalledToolsBinDir } from "@zcode/shared/preinstalled-tools/node";
-import { ZCODE_PRODUCT_FLAVOR, resolveZCodeRuntimeEnv } from "@zcode/shared";
+import { ZCODE_PRODUCT_FLAVOR, resolveZCodeRuntimeEnv, zcodeProviderAccountAccessSchema } from "@zcode/shared";
 import { normalizeRemoteConnectionError, sanitizeRemoteConnectionLog } from "@zcode/shared";
 import { createCredentialCipherBridge } from "@zcode/shared/credential-security";
 import { join } from "node:path";
@@ -84,6 +84,7 @@ import {
 } from "@zcode/services";
 import {
   createLocalServices,
+  getAccountRequestAuthService,
   createProjectWorkspaceNavigation,
   createRemoteProjectConnectionAdmission,
   releaseRemoteProjectProfileHost,
@@ -3278,6 +3279,41 @@ process.on(
 );
 
 parentPort.on("message", async (e: Electron.MessageEvent) => {
+  if (e.data?.type === "vivi-control-models" && e.ports[0]) {
+    const port = e.ports[0];
+    try {
+      const services = activeServices;
+      if (!services || ZCODE_PRODUCT_FLAVOR !== "vivicode") throw new Error("Unavailable");
+      const { providers } = await services.get(IModelSelectionService).getView();
+      const rows = [];
+      for (const { providerId, providerName, config, models } of providers) {
+        const api = config.api;
+        if (!api?.baseUrl || api.baseUrl.includes("/_vivicode/scheduler/")) continue;
+        for (const { modelId, config: model } of models) {
+          if (!model.properties.inputFormat.supportsImage || !model.properties.outputFormat.supportsText) continue;
+          const id = JSON.stringify([providerId, modelId, api.baseUrl]);
+          if (e.data.selection && id !== e.data.selection) continue;
+          const row = { id, label: (providerName || providerId) + " · " + modelId,
+            model: modelId, url: api.baseUrl, api: api.type };
+          if (!e.data.selection) { rows.push(row); continue; }
+          const auth = config.access?.type === "zhipu-account"
+            ? await getAccountRequestAuthService(services)?.resolveCurrent({
+                providerId, modelId, reason: "model-request",
+                accountAccess: zcodeProviderAccountAccessSchema.parse(config.access),
+              })
+            : { apiKey: config.access?.apiKey, headers: undefined };
+          if (!auth) continue;
+          rows.push({ ...row, token: auth.apiKey ?? "", headers: { ...api.headers, ...auth.headers } });
+        }
+      }
+      port.postMessage(rows);
+    } catch {
+      port.postMessage([]);
+    } finally {
+      port.close();
+    }
+    return;
+  }
   // 私有凭据回复先交给 bridge 校验并结束等待；通用校验丢弃非法回复会遗留文件锁。
   if (e.data?.type === HostMessageTypes.CredentialCipherResult) {
     const { type: _type, ...reply } = e.data;

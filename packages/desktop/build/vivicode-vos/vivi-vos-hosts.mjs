@@ -490,10 +490,10 @@ export function updateControlLocale(locale) {
   mailModule?.updateLocale(locale);
   mini?.updateLocale(locale);
 }
-export async function showMiniSkydive(directory, locale) {
+export async function showMiniSkydive(directory, locale, reader) {
   const root = app.isPackaged ? process.resourcesPath : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../scripts');
   mini = await import(pathToFileURL(path.join(root, 'miniskydive', 'main.mjs')).href);
-  return mini.showMini(await configureVosAsr(), directory, locale);
+  return mini.showMini(await configureVosAsr(), directory, locale, reader);
 }
 
 export function isVosWindow(window) {

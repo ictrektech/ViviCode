@@ -114,7 +114,8 @@ export async function showOpenMail(locale: string, task?: unknown) {
 }
 
 export async function showMiniSkydive(locale: string) {
-  await viviCodeLanHost?.showMiniSkydive(getAppConfigDir(), locale);
+  const { controlModelReader } = await import("./desktopHostProcess.js");
+  await viviCodeLanHost?.showMiniSkydive(getAppConfigDir(), locale, controlModelReader());
 }
 
 export function showViviCodeVosHosts() {

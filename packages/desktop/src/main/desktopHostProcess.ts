@@ -333,6 +333,10 @@ export function spawnHostProcess(
     hostLogRelay.onStdout(data.toString());
   });
 
+  controlHosts.set(win.id, child);
+  child.once("exit", () => {
+    if (controlHosts.get(win.id) === child) controlHosts.delete(win.id);
+  });
   const databaseStartupRelay = bindDatabaseStartupRelay(win, child, hostId);
   const unbindAppNavigation = bindAppControlNavigationHost(win, child, (id) =>
     BrowserWindow.fromId(id),
@@ -903,5 +907,24 @@ export function disposeHostProcessAndWait(
     }
 
     disposeHostProcess(child, label, disposingHostProcessTimers, logger, options.forceKillDelayMs);
+  });
+}
+
+// Private one-shot Main ↔ local Host channel. Never forward credentials to a renderer.
+const controlHosts = new Map<number, ElectronUtilityProcess>();
+export function controlModelReader() {
+  const id = BrowserWindow.getFocusedWindow()?.id;
+  return (selection?: string) => new Promise<unknown>((resolve) => {
+    const child = id === undefined ? undefined : controlHosts.get(id);
+    if (!child) return resolve([]);
+    const { port1, port2 } = new MessageChannelMain();
+    const timeout = setTimeout(() => { port1.close(); resolve([]); }, 15000);
+    port1.once("message", ({ data }) => {
+      clearTimeout(timeout);
+      port1.close();
+      resolve(data);
+    });
+    port1.start();
+    child.postMessage({ type: "vivi-control-models", selection }, [port2]);
   });
 }

@@ -3,7 +3,7 @@ export interface VivicodeLanHostContract {
   showVosHosts(): Promise<void>;
   updateControlLocale(locale: string): void;
   showOpenMail(locale: string, task?: unknown): Promise<void>;
-  showMiniSkydive(directory: string, locale: string): Promise<void>;
+  showMiniSkydive(directory: string, locale: string, reader?: (selection?: string) => Promise<unknown>): Promise<void>;
   checkUpdates(locale: string): Promise<void>;
   /** Start or return the current private loopback voice bridge. */
   configureVosAsr(): Promise<{ origin: string; key: string }>;
