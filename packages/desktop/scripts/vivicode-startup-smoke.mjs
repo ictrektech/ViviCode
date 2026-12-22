@@ -105,10 +105,12 @@ try {
       const popup = app.waitForEvent("window", { timeout: 15000 });
       await page.getByText("MiniSkydive / Freefall", { exact: true }).first().click({ timeout: 10000 });
       const controls = await popup;
-      const engine = controls.locator("#models select").first();
-      await engine.selectOption("freefall", { timeout: 20000 });
-      await controls.getByText(locale === "zh-CN" ? "控制引擎" : "Control engine", { exact: false }).first().waitFor({ timeout: 10000 });
-      if ((await engine.inputValue()) !== "freefall") throw new Error("Control engine selection failed");
+      const engines = controls.getByRole("group", {
+        name: locale === "zh-CN" ? "控制引擎" : "Control engine",
+        exact: true,
+      });
+      await engines.getByRole("button", { name: "Freefall", exact: true }).click({ timeout: 20000 });
+      await engines.getByRole("button", { name: "Freefall", exact: true, pressed: true }).waitFor({ timeout: 10000 });
       await controls.screenshot({ path: join(process.env.RUNNER_TEMP, "guide", locale + "-engines.png") });
       await controls.close();
       await page.bringToFront();
