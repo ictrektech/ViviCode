@@ -102,9 +102,9 @@ try {
       await page.getByTestId("settings-locale-select-item-" + locale).click({ timeout: 10000 });
       await page.getByTestId("settings-section-nav-computerUse").click({ timeout: 10000 });
       await capture("control");
-      const popup = app.waitForEvent("window", { timeout: 15000 });
+      const pane = app.context().waitForEvent("page", { timeout: 15000 });
       await page.getByText("MiniSkydive / Freefall", { exact: true }).first().click({ timeout: 10000 });
-      const controls = await popup;
+      const controls = await pane;
       const engines = controls.getByRole("group", {
         name: locale === "zh-CN" ? "控制引擎" : "Control engine",
         exact: true,
@@ -112,7 +112,7 @@ try {
       await engines.getByRole("button", { name: "Freefall", exact: true }).click({ timeout: 20000 });
       await engines.getByRole("button", { name: "Freefall", exact: true, pressed: true }).waitFor({ timeout: 10000 });
       await controls.screenshot({ path: join(process.env.RUNNER_TEMP, "guide", locale + "-engines.png") });
-      await controls.close();
+      await page.getByTestId("settings-section-nav-general").click({ timeout: 10000 });
       await page.bringToFront();
       await page.getByTestId("settings-back-button").click({ timeout: 10000 });
       await page.getByTestId("login-trigger").click({ timeout: 10000 });

@@ -737,7 +737,7 @@ export async function executeDesktopCommand(options: {
     case DesktopCommandIds.OpenVosHosts:
       if (ZCODE_PRODUCT_FLAVOR === "vivicode") {
         const { showViviCodeVosHosts } = await import("./desktopRuntimeEnv.js");
-        showViviCodeVosHosts();
+        await showViviCodeVosHosts();
       }
       return;
     case DesktopCommandIds.ShowAbout:

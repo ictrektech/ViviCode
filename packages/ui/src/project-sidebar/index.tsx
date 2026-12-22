@@ -312,7 +312,7 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
   return (
     <ProjectTaskListContext.Provider value={taskPresentation}>
       <SidebarTooltipProvider>
-        <aside
+        <aside data-vivi-sidebar=""
           ref={sidebarRef}
           data-testid={TID_SIDEBAR}
           className="flex h-full min-h-0 flex-col overflow-hidden"

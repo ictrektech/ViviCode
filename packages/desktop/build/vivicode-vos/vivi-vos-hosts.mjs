@@ -21,7 +21,7 @@ const contexts = new Map();
 let manager;
 let selectedKey;
 async function pickKey() {
-  const { canceled, filePaths } = await dialog.showOpenDialog(manager, {
+  const { canceled, filePaths } = await dialog.showOpenDialog(manager.owner, {
     title: app.getLocale().startsWith('zh') ? '选择 SSH 私钥' : 'Select SSH private key',
     properties: ['openFile', 'showHiddenFiles'],
   });
@@ -163,7 +163,7 @@ async function verifyHost(host) {
   }
   const zh = app.getLocale().startsWith('zh');
   const fingerprint = observed.pin.toUpperCase().match(/../g).join(':');
-  const choice = await dialog.showMessageBox(manager, {
+  const choice = await dialog.showMessageBox(manager.owner, {
     type: 'warning', defaultId: 0, cancelId: 0, noLink: true,
     buttons: zh ? ['取消', '信任并连接'] : ['Cancel', 'Trust and connect'],
     message: zh ? '信任这台 VOS 主机的证书？' : 'Trust this VOS certificate?',
@@ -346,7 +346,7 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
     const { Client } = createRequire(app.isPackaged ? path.join(app.getAppPath(), 'package.json') : import.meta.url)('ssh2');
     let connection;
     await checkSsh(Client, host, credential, async fingerprint => {
-      const choice = await dialog.showMessageBox(manager, {
+      const choice = await dialog.showMessageBox(manager.owner, {
         type: 'warning', message: zh ? '请向管理员核对 SSH 主机指纹' : 'Verify the SSH host fingerprint with your administrator',
         detail: sshUser + '@' + new URL(host.origin).hostname + ':' + sshPort + '\n' + fingerprint,
         buttons: zh ? ['取消','核对无误并连接'] : ['Cancel','Verify and connect'], defaultId: 0, cancelId: 0,
@@ -429,7 +429,7 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
     const localized = app.getLocale().startsWith('zh');
     const actions = { restart: ['Restart', '重启'], install: ['Install', '安装'], upgrade: ['Upgrade', '升级'], uninstall: ['Uninstall', '卸载'] };
     const label = actions[data.action][localized ? 1 : 0];
-    const { response } = await dialog.showMessageBox(manager, {
+    const { response } = await dialog.showMessageBox(manager.owner, {
       type: 'warning', message: localized ? `在 ${host.name} 上${label} ${data.appId}？` : `${label} ${data.appId} on ${host.name}?`,
       detail: data.action === 'uninstall'
         ? (localized ? '卸载将保留应用的持久化数据。' : 'Uninstalling keeps the app’s persistent data.')
@@ -448,21 +448,21 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
   throw new Error('Unknown VOS hosts command.');
 });
 
-export function showVosHosts() {
-  if (manager && !manager.isDestroyed()) { manager.focus(); return; }
-  manager = new BrowserWindow({
-    title: 'ViviCode · VOS',
-    width: 930, height: 765, minWidth: 650, minHeight: 520, autoHideMenuBar: true,
-    webPreferences: {
-      additionalArguments: [app.getLocale().startsWith('zh') ? '--vivi-language=zh' : '--vivi-language=en'],
-      preload: path.join(projectDir(), 'vivi-vos-hosts-preload.cjs'),
-      contextIsolation: true, sandbox: true, nodeIntegration: false,
-    },
+export async function showVosHosts() {
+  const { settingsPane } = await import(pathToFileURL(path.join(app.isPackaged ? process.resourcesPath : path.resolve(moduleDir, '../../../../scripts'), 'miniskydive', 'pane.mjs')).href);
+  const locale = mailLocale || app.getLocale();
+  return settingsPane(locale.startsWith('zh') ? 'VOS 主机' : 'VOS hosts', locale, {
+    additionalArguments: [locale.startsWith('zh') ? '--vivi-language=zh' : '--vivi-language=en'],
+    preload: path.join(projectDir(), 'vivi-vos-hosts-preload.cjs'),
+  }, (wc, owner) => {
+    manager = { webContents: wc, owner };
+    selectedKey = undefined;
+    wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+    wc.on('will-navigate', event => event.preventDefault());
+    return wc.loadFile(managerPath());
+  }, wc => {
+    if (manager?.webContents === wc) { manager = undefined; selectedKey = undefined; }
   });
-  manager.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  manager.webContents.on('will-navigate', (event) => event.preventDefault());
-  manager.on('closed', () => { manager = undefined; selectedKey = undefined; });
-  void manager.loadFile(managerPath());
 }
 
 let asrBridge;
@@ -497,7 +497,7 @@ export async function showMiniSkydive(directory, locale) {
 }
 
 export function isVosWindow(window) {
-  return mailModule?.owns(window) || mini?.ownsMini(window) || window === manager || [...instances.values()].includes(window);
+  return mailModule?.owns(window) || mini?.ownsMini(window) || [...instances.values()].includes(window);
 }
 
 let updateTask;

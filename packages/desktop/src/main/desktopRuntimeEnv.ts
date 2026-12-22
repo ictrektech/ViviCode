@@ -118,7 +118,7 @@ export async function showMiniSkydive(locale: string) {
 }
 
 export function showViviCodeVosHosts() {
-  viviCodeLanHost?.showVosHosts();
+  return viviCodeLanHost?.showVosHosts();
 }
 
 export function isViviCodeVosWindow(window: unknown) {
