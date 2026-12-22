@@ -16,6 +16,12 @@
       }
     },
     {
+      // These fragments run inside a Nuxt plugin. useRouter and useRuntimeConfig are Vue composables.
+      "files": ["**/scripts/openmail/preview.js", "**/scripts/openmail/calendar.js"],
+      "plugins": ["unicorn", "typescript", "oxc", "react"],
+      "rules": { "react/rules-of-hooks": "off" }
+    },
+    {
       // 首次扫描的 20 条存量调用位置诊断仍告警；逐文件修复后删除例外，不扩大到目录。
       // 依赖诊断与其他规则不降级，详见 docs/testing/react-hooks-lint.md。
       "files": [
