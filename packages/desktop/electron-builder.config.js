@@ -1027,6 +1027,7 @@ export default {
     // Chromium 自带文案随之丢失（视频控件菜单只剩图标、播放速度子菜单空白）。
     electronLanguages: MAC_ELECTRON_LANGUAGES,
     extendInfo: {
+      NSLocalNetworkUsageDescription: "ViviCode discovers VOS hosts and connects to them on your local network.",
       NSAppleEventsUsageDescription: `${desktopProductIdentity.productName} needs Apple Events access to coordinate local automation workflows with user-approved desktop apps.`,
       // 缺失该 key 时 macOS 会静默拒绝 CoreBluetooth 枚举，内置浏览器 Web Bluetooth
       // 的设备选择器列表恒为空（实测 Chrome 有蓝牙隐私权限则正常）。

@@ -1,6 +1,7 @@
 export interface VivicodeLanHostContract {
   /** Open or focus the desktop-owned host manager. Requires Electron ready. */
   showVosHosts(): Promise<void>;
+  vosSidebar(owner: unknown, input: unknown, locale: string): Promise<unknown>;
   updateControlLocale(locale: string): void;
   showOpenMail(locale: string, task?: unknown): Promise<void>;
   showMiniSkydive(directory: string, locale: string, reader?: (selection?: string) => Promise<unknown>): Promise<void>;

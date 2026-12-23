@@ -1,3 +1,4 @@
+import { VosSidebar } from './VosSidebar.js';
 import { Blocks, CalendarClock, Mail } from "lucide-react";
 import { DesktopCommandIds, ZCODE_PRODUCT_FLAVOR } from "@zcode/shared";
 import { usePlatform } from "@/hooks/usePlatform.js";
@@ -47,6 +48,7 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
   const platform = usePlatform();
   // 邮箱也可从 Agent 打开，按实际挂载状态覆盖原页面的高亮。
   const mailOpen = useMailOpen();
+  const vos = (globalThis as { viviVosSidebar?: (input: unknown, locale: string) => Promise<unknown> }).viviVosSidebar;
   const mail = (globalThis as { viviOpenMail?: (locale: string) => void }).viviOpenMail;
   // 快捷键和命令面板不触发侧栏点击，目标变化时同样退出邮箱。
   const destination = JSON.stringify([props.automationsActive, props.pluginStoreActive, props.workspaceIdentity]);
@@ -81,6 +83,9 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
           {intl.formatMessage({ id: "workspace.openScheduledSettings" })}
         </Button>
       ) : null}
+      {!props.isWebRemoteControl && props.isDesktop && ZCODE_PRODUCT_FLAVOR === "vivicode" && vos && (
+        <VosSidebar locale={locale} call={(input) => vos(input, locale)} />
+      )}
       {!props.isWebRemoteControl && (mail || (props.isDesktop && ZCODE_PRODUCT_FLAVOR === "vivicode")) ? (
         <Button
           variant="ghost"

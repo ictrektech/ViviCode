@@ -385,3 +385,15 @@ Ask in chat, “Find today’s quotes and draft a reply without sending.” Watc
 在聊天中要求起草报销邮件。核对报销单并确认连同原件出单后，助手会根据最近一次核验的 ZIP（不超过 16 MiB）起草主题和正文并附上压缩包。在邮箱展开表格或单据核对信息，不支持预览的格式可下载原件。修改明细后须重新出单。先在邮箱配置账户，核对收件人，单独选择发件账户并确认发送。可用 contacts:search 搜索联系人，settings:get 读取偏好。当前无邮件服务商在线通讯录和日历接口。
 
 将 reimbursement.py mail --app ID --to finance@example.com --lang zh --payload 的输出通过管道交给 openmail 技能的认证命令。省略 --payload 可查看摘要。draft:update 接收 archive {name, base64} 并返回 draftId，修改正文时携带该编号即可保留附件。草稿失效或压缩包不可读时分别返回 invalid_draft 或 invalid_archive。发送草稿需调用 draft:send 并由用户确认。
+
+## VOS hosts in the desktop sidebar
+
+Expand **VOS hosts → Manage hosts**. On a network that allows LocalSend multicast (UDP 53317), choose **Add** beside the device you want. Verify the address and certificate, enter your VOS credentials and save. Configure SSH separately with your account and a password or private key if needed. Hosts you skip stay unconfigured. If multicast is blocked, enter the address manually.
+
+Select a saved host to open its VOS page beside the sidebar. Use **Back to chat** to return. After a LAN address change, the client checks the saved HTTPS certificate before reconnecting. If the certificate changes, verify the fingerprint with your administrator and update the host manually. These desktop controls do not change the public API.
+
+## 从桌面端侧边栏访问 VOS
+
+展开「VOS 主机」，进入「管理主机」。在允许 LocalSend 组播（UDP 53317）的局域网中，点击目标设备旁的「添加」，核对地址和证书，填写 VOS 登录信息后保存。需要 SSH 时可以另行指定账号和密码或私钥。未选中的设备不会添加。网络不支持组播时，可手动输入地址。
+
+点击已保存的主机即可在右侧打开 VOS 页面，点击「返回聊天」回到会话。局域网地址变化后，客户端会核对已保存的 HTTPS 证书再重连。若证书发生变化，请联系管理员核实指纹后手动更新主机。此功能仅适用于桌面端，公开 API 保持不变。

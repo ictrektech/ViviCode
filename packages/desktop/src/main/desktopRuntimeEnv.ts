@@ -118,6 +118,10 @@ export async function showMiniSkydive(locale: string) {
   await viviCodeLanHost?.showMiniSkydive(getAppConfigDir(), locale, controlModelReader());
 }
 
+export function vosSidebar(owner: unknown, input: unknown, locale: string) {
+  return viviCodeLanHost?.vosSidebar(owner, input, locale);
+}
+
 export function showViviCodeVosHosts() {
   return viviCodeLanHost?.showVosHosts();
 }
