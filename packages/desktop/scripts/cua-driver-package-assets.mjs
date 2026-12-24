@@ -124,6 +124,36 @@ function resolveInstalledPackage(packageName, lookupRoots) {
   return undefined;
 }
 
+// CI checks the same optional native packages before accepting a pnpm install.
+export function resolveCuaDriverPackages(lookupRoots, targetPlatform) {
+  const triple = platformPackagesFor(targetPlatform);
+  const packages = [
+    ...CUA_DRIVER_RUNTIME_PACKAGES,
+    `@trycua/cua-driver-${triple}`,
+    `@ubjs/node-${triple}`,
+  ];
+
+  return packages.map((packageName) => {
+    const source = resolveInstalledPackage(packageName, lookupRoots);
+    if (!source) {
+      throw new Error(
+        `[cua-driver-assets] cannot resolve installed package ${packageName}; ` +
+          `searched: ${lookupRoots.map((root) => resolve(root, "node_modules", packageName)).join(", ")}`,
+      );
+    }
+    if (packageName === `@trycua/cua-driver-${triple}`) {
+      const library = {darwin: "libcua_driver_sdk.dylib", win32: "cua_driver_sdk.dll", linux: "libcua_driver_sdk.so"};
+      for (const file of [library[targetPlatform.os], "cua_driver_node_runtime.node"]) {
+        const path = resolve(source, file);
+        if (!existsSync(path) || !statSync(path).isFile() || !statSync(path).size) {
+          throw new Error(`[cua-driver-assets] missing native dependency ${path}`);
+        }
+      }
+    }
+    return { packageName, source };
+  });
+}
+
 /**
  * 把 Computer Use 驱动及其平台依赖闭包 stage 到 `glmDir/node_modules`。
  *
@@ -134,22 +164,9 @@ export function stageCuaDriverIntoBundledAgents({ lookupRoots, glmDir, targetPla
     throw new Error("[cua-driver-assets] lookupRoots, glmDir and targetPlatform are required");
   }
   const triple = platformPackagesFor(targetPlatform);
-  const packages = [
-    ...CUA_DRIVER_RUNTIME_PACKAGES,
-    `@trycua/cua-driver-${triple}`,
-    `@ubjs/node-${triple}`,
-  ];
-
   const staged = [];
   const nodeModulesDir = resolve(glmDir, CUA_DRIVER_NODE_MODULES_RELATIVE);
-  for (const packageName of packages) {
-    const source = resolveInstalledPackage(packageName, lookupRoots);
-    if (!source) {
-      throw new Error(
-        `[cua-driver-assets] cannot resolve installed package ${packageName}; ` +
-          `searched: ${lookupRoots.map((root) => resolve(root, "node_modules", packageName)).join(", ")}`,
-      );
-    }
+  for (const { packageName, source } of resolveCuaDriverPackages(lookupRoots, targetPlatform)) {
     const target = resolve(nodeModulesDir, packageName);
     rmSync(target, { recursive: true, force: true });
     mkdirSync(resolve(target, ".."), { recursive: true });

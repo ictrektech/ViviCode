@@ -100,18 +100,23 @@ jobs:
         run: |
           set -euo pipefail
           npm install --global pnpm@10.33.2
-          # pnpm hoisting can race on native optional dependencies on both platforms.
+          # pnpm may exit successfully after a timeout on a required platform driver.
           for concurrency in 8 4 1; do
-            if pnpm install --frozen-lockfile --child-concurrency=1 --network-concurrency="$concurrency" --package-import-method=copy; then
+            if pnpm install --frozen-lockfile --child-concurrency=1 --network-concurrency="$concurrency" --package-import-method=copy &&
+               node --input-type=module -e '
+                 import { resolveCuaDriverPackages } from "./packages/desktop/scripts/cua-driver-package-assets.mjs";
+                 resolveCuaDriverPackages(["packages/desktop", ".", "packages/zcode-cua"], { os: process.platform, arch: process.arch });
+               '; then
               exit 0
             fi
+            echo "::warning::Dependency installation or native desktop driver check failed (network concurrency $concurrency)."
             rm -rf node_modules
           done
           exit 1
       - name: Check desktop source
         if: matrix.platform == 'mac' && matrix.arch == 'arm64'
         run: |
-          node --test scripts/test/vivicode-lan.test.mjs
+          node --test scripts/test/vivicode-lan.test.mjs scripts/test/vivicode-driver.test.mjs
           export VIVI_TEST_CERT_DIR="$(mktemp -d "$RUNNER_TEMP/vivi-tls.XXXXXXXX")"
           trap 'rm -rf "$VIVI_TEST_CERT_DIR"' EXIT
           for cert in initial replacement; do

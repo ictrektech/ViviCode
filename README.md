@@ -260,6 +260,8 @@ node dist/zcode/debug/zcode/bin/zcode.mjs --web \
 
 ### ViviCode desktop
 
+CI validates the native Computer Use driver immediately after dependency installation. If npm skips the target package, CI retries at lower concurrency before building. See [desktop release checks](docs/desktop/vivicode-vos.md).
+
 Run `ictrek.app/scripts/update_version.sh` to release. Only a release tag on main
 can access the `macos-release` GitHub environment. A dedicated macOS job imports
 the Vivibit Inc. Developer ID into a temporary keychain, signs the Apple silicon build,

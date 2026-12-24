@@ -4,6 +4,8 @@ ViviCode is the desktop distribution of this fork for macOS and Windows. It has 
 
 Each production release starts with the existing VOS trigger tag. GitHub Actions builds the ARM and AMD VOS pull package from the registered service images and packages the Apple silicon Mac and Windows x64 desktop installers from the tagged source. All artifacts must pass validation before publication. The single GitHub release contains the pull package, desktop installers and SHA-256 checksums. Once the complete release is public, the appstore job immediately requests stable delivery and waits for a verified download.
 
+During dependency installation, CI checks the target platform’s Computer Use driver and native runtime files. Missing packages trigger a retry with lower download concurrency before desktop compilation. If all attempts fail, check npm connectivity and rerun the failed job.
+
 Run `ictrek.app/scripts/update_version.sh` to release. Only a release tag on main
 can access the `macos-release` GitHub environment. A dedicated macOS job imports
 the Vivibit Inc. Developer ID into a temporary keychain, signs the Apple silicon build,
