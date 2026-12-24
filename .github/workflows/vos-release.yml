@@ -67,7 +67,6 @@ jobs:
       matrix:
         include:
           - {runner: macos-15, platform: mac, arch: arm64}
-          - {runner: macos-15-intel, platform: mac, arch: x64}
           - {runner: windows-2022, platform: win, arch: x64}
     env:
       NODE_OPTIONS: --max-old-space-size=8192
@@ -274,7 +273,6 @@ jobs:
           test "$version" = "$(cat ictrek.app/VERSION)"
           assets=("zcode_${version}_pull.tar"
                   "ViviCode-$version-mac-arm64.dmg" "ViviCode-$version-mac-arm64.zip"
-                  "ViviCode-$version-mac-x64.dmg" "ViviCode-$version-mac-x64.zip"
                   "ViviCode-$version-win-x64.exe")
           echo "PACKAGE_VERSION=$version" >> "$GITHUB_ENV"
           echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
@@ -295,7 +293,7 @@ jobs:
               echo "旧版桌面用户请从本页手动安装一次新版，之后可恢复自动更新。 Existing desktop users must install this release manually once to trust the new update key."
               echo "ViviCode desktop and ZCode for VOS $version"
               echo
-              echo "macOS installers are Developer ID signed and notarized. The Windows installer is unsigned."
+              echo "Apple silicon macOS installers are Developer ID signed and notarized. The Windows installer is unsigned."
               if [[ -n "$previous" ]]; then
                 echo
                 echo "Changes since $previous:"

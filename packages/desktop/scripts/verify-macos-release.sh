@@ -16,14 +16,12 @@ test "$(grep -c 'BEGIN CERTIFICATE' signer.pem)" = 1
 test "$(openssl x509 -in signer.pem -outform DER | sha256sum | cut -d' ' -f1)" = '016da30a88c824f46e4fffa9d6e26e186a4005aa5d1f717683ae07b62d3b0932'
 test "$(head -1 manifest)" = "$GITHUB_REPOSITORY $GITHUB_SHA $GITHUB_RUN_ID $attempt $version"
 tail -n +2 manifest > checksums
-for arch in arm64 x64; do
-  for ext in dmg zip; do
-    file="ViviCode-$version-mac-$arch.$ext"
-    grep -Fxq "$file" < <(cut -c67- checksums)
-    test -s "$file"
-  done
+for ext in dmg zip; do
+  file="ViviCode-$version-mac-arm64.$ext"
+  grep -Fxq "$file" < <(cut -c67- checksums)
+  test -s "$file"
 done
-test "$(wc -l < checksums)" -eq 4
+test "$(wc -l < checksums)" -eq 2
 sha256sum --strict --check checksums
 test -s ViviCode-update.json
 node --input-type=module - "$version" <<'JS'
@@ -31,7 +29,7 @@ import { installer } from '../packages/desktop/build/vivicode-vos/vivi-vos-updat
 import { createHash } from 'node:crypto';
 import { readFileSync, createReadStream } from 'node:fs';
 const manifest = JSON.parse(readFileSync('ViviCode-update.json'));
-for (const [os, arch] of [['darwin','arm64'], ['darwin','x64'], ['win32','x64']]) {
+for (const [os, arch] of [['darwin','arm64'], ['win32','x64']]) {
   const { name, version, digest } = installer(manifest, os, arch);
   if (version !== process.argv[2]) throw new Error('Unexpected release');
   const hash = createHash('sha256');

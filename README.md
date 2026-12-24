@@ -262,7 +262,7 @@ node dist/zcode/debug/zcode/bin/zcode.mjs --web \
 
 Run `ictrek.app/scripts/update_version.sh` to release. Only a release tag on main
 can access the `macos-release` GitHub environment. A dedicated macOS job imports
-the Vivibit Inc. Developer ID into a temporary keychain, signs both architectures,
+the Vivibit Inc. Developer ID into a temporary keychain, signs the Apple silicon build,
 checks Apple notarization and signs the update manifest with an independent key.
 The publishing job verifies the signed downloads before publishing the paired
 desktop and VOS release. Windows installers are unsigned. No local Mac is needed.
