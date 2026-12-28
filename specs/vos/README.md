@@ -193,3 +193,7 @@ the target address, including after LAN relocation. Never learn trust from
 discovery. A different root requires manual verification and a fresh password
 in the host editor. Cancellation or failed login preserves the saved record.
 Exercise renewal, wrong address, unrelated root and failed enrollment before release.
+
+### Desktop sidebar account
+
+The desktop host editor verifies a replacement username and password before changing the saved record. Each sidebar page uses a temporary session scoped to that opening. The main process signs in to the verified host. Only its web session tokens go to the same-origin VOS login page. Check the returned identity before showing the dashboard. On account change, discard the old page and API session and reopen the same host. Failed validation leaves the saved account intact. The gateway and public API are unchanged.
