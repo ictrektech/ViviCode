@@ -285,7 +285,7 @@ ViviCode opens the local workspace without a Z.AI account, API key or VOS host. 
 
 在 ViviCode 的「设置 → 常规」中打开「VOS 主机与运维」或「机器人管理」。
 首次连接使用自签名证书的主机时，先向管理员核对弹窗里的 SHA-256 指纹，再点「信任并连接」。
-指纹变化时会阻止连接。核实新证书后，编辑主机、更新指纹并重新输入密码。
+设备根证书变化时会阻止连接。编辑主机，重新输入密码并保存，核实新指纹后再确认。
 本机机器人无需添加 VOS 主机。输入 @ 可在当前对话中选择本机技能，连接主机后还可以按主机名和账号查找应用。
 
 聊天、机器人和语音识别模型按主机名和 VOS 用户名区分。移除主机保留手动配置的供应商。输入 @VOS诊断与修复 选择主机查看资源和应用，重启应用、修复共享路径及重启 P2P 会话需逐次确认。
@@ -390,13 +390,13 @@ Ask in chat, “Find today’s quotes and draft a reply without sending.” Watc
 
 Expand **VOS hosts → Manage hosts**. On a network that allows LocalSend multicast (UDP 53317), choose **Add** beside the device you want. Verify the address and certificate, enter your VOS credentials and save. Configure SSH separately with your account and a password or private key if needed. Hosts you skip stay unconfigured. If multicast is blocked, enter the address manually.
 
-Select a saved host to open its VOS page beside the sidebar. Use **Back to chat** to return. After a LAN address change, the client checks the saved HTTPS certificate before reconnecting. If the certificate changes, verify the fingerprint with your administrator and update the host manually. These desktop controls do not change the public API.
+Select a saved host to open its VOS page beside the sidebar. Use **Back to chat** to return. After a LAN address change, the client checks the saved HTTPS certificate before reconnecting. On a private IPv4 network, the client accepts renewed certificates signed by the verified VOS device root for the target address. If the root changes, edit the saved host, re-enter the password, save and verify the new SHA-256 fingerprint with your administrator before connecting. Cancel if it differs. These desktop controls do not change the public API.
 
 ## 从桌面端侧边栏访问 VOS
 
 展开「VOS 主机」，进入「管理主机」。在允许 LocalSend 组播（UDP 53317）的局域网中，点击目标设备旁的「添加」，核对地址和证书，填写 VOS 登录信息后保存。需要 SSH 时可以另行指定账号和密码或私钥。未选中的设备不会添加。网络不支持组播时，可手动输入地址。
 
-点击已保存的主机即可在右侧打开 VOS 页面，点击「返回聊天」回到会话。局域网地址变化后，客户端会核对已保存的 HTTPS 证书再重连。若证书发生变化，请联系管理员核实指纹后手动更新主机。此功能仅适用于桌面端，公开 API 保持不变。
+点击已保存的主机即可在右侧打开 VOS 页面，点击「返回聊天」回到会话。局域网地址变化后，客户端会核对已保存的 HTTPS 证书再重连。在 IPv4 局域网内，客户端自动接受由已验证的 VOS 设备根证书签发且地址匹配的新证书。若根证书变更，请编辑已保存的主机，重新输入密码并保存，向管理员核对新 SHA-256 指纹后再信任并连接。指纹不符请取消。此功能仅适用于桌面端，公开 API 保持不变。
 
 ### VAI build notifications
 

@@ -183,3 +183,13 @@ acceptance covers filtering by name, two accounts with different catalogs,
 keyboard selection, citations, permission revocation, missing HybRAG, and an
 ordinary message with no knowledge-base reference. Other VOS entries keep
 the existing skill flow and tool permissions.
+
+## Desktop host certificate renewal
+
+Electron Main can enroll a device-specific VOS TLS root only from a chain
+verified against the saved leaf fingerprint. For the same account, a renewed
+server certificate must be signed directly by that root, valid now and cover
+the target address, including after LAN relocation. Never learn trust from
+discovery. A different root requires manual verification and a fresh password
+in the host editor. Cancellation or failed login preserves the saved record.
+Exercise renewal, wrong address, unrelated root and failed enrollment before release.
