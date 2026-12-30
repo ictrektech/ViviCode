@@ -441,3 +441,9 @@ ViviBot 设置 → Console 可自愿登记本机、刷新同账号设备及退�
 In ViviBot settings, use Console to register this computer, refresh devices or sign out and unregister. This requires the Console directory API. OpenBot independently lists personal service connections and revocations for the selected organization without exporting mailbox credentials.
 
 从侧栏进入 ViviBot，先选「运行位置」，再选「模型」。选择侧栏已保存的 NAS 账号后可加载 V-Scheduler 对话模型与该账号配置的 ViviBot 服务。「管理主机」使用 VOS 用户名和密码。右上角「连接器」管理当前桌面 OpenBot 组织的个人授权，完成授权后返回验证。本机可选「跟随主应用」或指定主应用提供的模型。
+
+### ViviBot · OpenBot
+
+In the ViviBot sidebar, select OpenBot and open connection settings. Load conversations, search loaded names, or load more pages. Pinned conversations appear first. Leave the key blank to reuse the saved credential for the same server and organization only. The sidebar helpers come from CopilotKit/OpenBot via [ViviBot](https://github.com/ictrektech/ViviBot/tree/main/upstream/openbot).
+
+在侧栏进入 ViviBot，选择 OpenBot 并打开连接设置。加载对话后可按名称搜索，置顶优先，还可以继续加载。仅同一服务器和组织可留空复用已保存的密钥。
