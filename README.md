@@ -425,3 +425,7 @@ Choose models per engine under Settings → MiniSkydive / Freefall and start. Gr
 - On Windows, open the pen for annotations or Preview for the screen and activity. MiniSkydive device settings include virtual cursor and image quality. Freefall supports Live control, Dry run, Guide and Background. For Background, enter the name of a running app such as notepad and confirm the sharing scope. Desktop only. The public API is unchanged.
 
 VOS Mail embeds the login icon and caches fingerprinted scripts and styles in the browser. This cache excludes accounts, messages and attachments. API and sign-in behavior are unchanged.
+
+## ViviBot
+
+从侧边栏选择 **ViviBot**，在右侧直接对话。选择当前桌面应用可使用本机 Agent，选择 OpenBot 可连接其服务。选择 Token Mesh 后进入设置，通过 Console 登录创建密钥或导入已有 API Key，加载并选择对话模型后保存。调用可能计费。也可配对 VOS 上的 ViviBot，复用 NAS 已配置的服务。引用当前对话会把已显示的消息插入草稿，请核对后再发送。此功能未增加宿主应用的公共 API。

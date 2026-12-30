@@ -49,6 +49,7 @@ async function approveSkill(host, id, operation) {
 
 let agentSkills;
 let mailModule;
+let botModule;
 let mailLocale = app.getLocale();
 async function loadMail() {
   const directory = app.isPackaged ? path.join(process.resourcesPath,'openmail') : path.resolve(moduleDir,'../../../../scripts/openmail');
@@ -299,7 +300,7 @@ function monitorLan() {
 app.once('before-quit', () => clearInterval(discoveryTimer));
 
 // Only trusted desktop IPC handlers call this. The renderer never supplies a URL or session.
-export async function vosSidebar(owner, input, language, manual = false) {
+export async function vosSidebar(owner, input, language, manual = false, botTurn) {
   const {op, id, bounds, key} = input || {};
   const previous = sidebarViews.get(owner);
   if (op === 'close') {
@@ -308,6 +309,11 @@ export async function vosSidebar(owner, input, language, manual = false) {
     return;
   }
   if (!networkAllowed()) throw new Error('Network access is disabled');
+  if (op === 'vivibot') {
+    const root = app.isPackaged ? process.resourcesPath : path.resolve(moduleDir,'../../../../scripts');
+    botModule ??= await import(pathToFileURL(path.join(root, 'vivibot', 'main.mjs')).href);
+    return botModule.openBot(owner, language, networkAllowed, botTurn);
+  }
   if (op === 'list') {
     monitorLan();
     return (await loadHosts()).map(host => ({

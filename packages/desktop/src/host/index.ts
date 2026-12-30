@@ -3279,6 +3279,39 @@ process.on(
 );
 
 parentPort.on("message", async (e: Electron.MessageEvent) => {
+  if (e.data?.type === "vivibot-turn" && e.ports[0]) {
+    const port = e.ports[0];
+    const { id, workspacePath, text } = e.data;
+    try {
+      if (!activeServices || ZCODE_PRODUCT_FLAVOR !== "vivicode") throw Error("Unavailable");
+      const tasks = activeServices.get(IZCodeTaskService);
+      const taskId = id || (await tasks.createTask({workspacePath, projectId:null, v4Create:true})).taskId;
+      if (id) await tasks.resumeTask({workspacePath, taskId});
+      const traceId = randomUUID() as TraceId;
+      const reply = await new Promise<string>((resolve, reject) => {
+        let answer = "";
+        const timer = setTimeout(() => finish(false), 600000);
+        const stream = tasks.onDynamicTaskEvent({workspacePath, taskId, deliveryKind:"continuous"})(event => {
+          if (event.inputId && String(event.inputId) !== String(traceId)) return;
+          if (event.type === "agent_message_chunk") answer += event.content;
+          if (event.type === "task_complete" || event.type === "task_error") finish(event.type === "task_complete");
+        });
+        function finish(ok:boolean) {
+          clearTimeout(timer);
+          stream.dispose();
+          if (ok) resolve(answer);
+          else reject(Error("Task failed"));
+        }
+        void tasks.sendPrompt({taskId,traceId,content:text,clientMode:"desktop-continuous"}).catch(()=>finish(false));
+      });
+      port.postMessage({id:taskId,reply});
+    } catch {
+      port.postMessage({id,failed:true});
+    } finally {
+      port.close();
+    }
+    return;
+  }
   if (e.data?.type === "vivi-control-models" && e.ports[0]) {
     const port = e.ports[0];
     try {

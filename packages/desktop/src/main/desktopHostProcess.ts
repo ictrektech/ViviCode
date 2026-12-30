@@ -928,3 +928,26 @@ export function controlModelReader() {
     child.postMessage({ type: "vivi-control-models", selection }, [port2]);
   });
 }
+
+export function viviBotTurn(owner: BrowserWindow) {
+  return async (state: { id?: string }, text: string) => {
+    const child = !owner.isDestroyed() && controlHosts.get(owner.id);
+    if (!child) throw Error("Host unavailable");
+    const workspacePath = join(app.getPath("userData"), "ViviBot");
+    await (await import("node:fs/promises")).mkdir(workspacePath, { recursive: true, mode: 0o700 });
+    return new Promise<unknown>((resolve, reject) => {
+      const { port1, port2 } = new MessageChannelMain();
+      const timeout = setTimeout(() => {
+        port1.close();
+        reject(Error("Timed out"));
+      }, 610000);
+      port1.once("message", ({ data }) => {
+        clearTimeout(timeout);
+        port1.close();
+        resolve(data);
+      });
+      port1.start();
+      child.postMessage({ type: "vivibot-turn", id: state.id, text, workspacePath }, [port2]);
+    });
+  };
+}

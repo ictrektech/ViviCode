@@ -1,5 +1,5 @@
 import { VosSidebar } from './VosSidebar.js';
-import { Blocks, CalendarClock, Mail } from "lucide-react";
+import { Blocks, Bot, CalendarClock, Mail } from "lucide-react";
 import { DesktopCommandIds, ZCODE_PRODUCT_FLAVOR } from "@zcode/shared";
 import { usePlatform } from "@/hooks/usePlatform.js";
 import { memo, useEffect, useRef, useSyncExternalStore } from "react";
@@ -16,6 +16,7 @@ function subscribeMail(notify: () => void) {
   return () => window.removeEventListener("vivi-mail-change", notify);
 }
 
+const botVisible = () => document.documentElement.hasAttribute("data-vivi-bot-open");
 const mailVisible = () => document.documentElement.hasAttribute("data-vivi-mail-open");
 
 export function useMailOpen() {
@@ -47,7 +48,9 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
   const { intl, locale } = useZCodeIntl();
   const platform = usePlatform();
   // 邮箱也可从 Agent 打开，按实际挂载状态覆盖原页面的高亮。
+  const botOpen = useSyncExternalStore(subscribeMail, botVisible, () => false);
   const mailOpen = useMailOpen();
+  const openBot = (globalThis as { viviOpenBot?: () => void }).viviOpenBot;
   const vos = (globalThis as { viviVosSidebar?: (input: unknown, locale: string) => Promise<unknown> }).viviVosSidebar;
   const mail = (globalThis as { viviOpenMail?: (locale: string) => void }).viviOpenMail;
   // 快捷键和命令面板不触发侧栏点击，目标变化时同样退出邮箱。
@@ -73,8 +76,8 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
         <Button
           variant="ghost"
           size="lg"
-          className={`w-full justify-start gap-2 ${!mailOpen && props.automationsActive ? "bg-selected text-foreground" : ""}`}
-          aria-pressed={!mailOpen && Boolean(props.automationsActive)}
+          className={`w-full justify-start gap-2 ${!botOpen && !mailOpen && props.automationsActive ? "bg-selected text-foreground" : ""}`}
+          aria-pressed={!botOpen && !mailOpen && Boolean(props.automationsActive)}
           data-testid={TID_AUTOMATIONS_OPEN}
           // 点击事件不能进入业务导航的可选 automationId 参数。
           onClick={() => props.onOpenAutomations?.()}
@@ -83,6 +86,12 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
           {intl.formatMessage({ id: "workspace.openScheduledSettings" })}
         </Button>
       ) : null}
+      {!props.isWebRemoteControl && (openBot || (props.isDesktop && ZCODE_PRODUCT_FLAVOR === "vivicode" && vos)) && (
+        <Button variant="ghost" size="lg" className={`w-full justify-start gap-2 ${botOpen ? "bg-selected text-foreground" : ""}`} aria-pressed={botOpen} data-testid="vivibot-sidebar"
+          onClick={() => openBot ? openBot() : void vos?.({ op: "vivibot" }, locale).catch(error => window.alert(String(error)))}>
+          <Bot className="size-4" />ViviBot
+        </Button>
+      )}
       {!props.isWebRemoteControl && props.isDesktop && ZCODE_PRODUCT_FLAVOR === "vivicode" && vos && (
         <VosSidebar locale={locale} call={(input) => vos(input, locale)} />
       )}
@@ -104,8 +113,8 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
         <Button
           variant="ghost"
           size="lg"
-          className={`w-full justify-start gap-2 ${!mailOpen && props.pluginStoreActive ? "bg-selected text-foreground" : ""}`}
-          aria-pressed={!mailOpen && Boolean(props.pluginStoreActive)}
+          className={`w-full justify-start gap-2 ${!botOpen && !mailOpen && props.pluginStoreActive ? "bg-selected text-foreground" : ""}`}
+          aria-pressed={!botOpen && !mailOpen && Boolean(props.pluginStoreActive)}
           data-testid="plugin-store-sidebar-open"
           onClick={() => props.onOpenPluginStore?.()}
         >

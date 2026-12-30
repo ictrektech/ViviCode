@@ -859,6 +859,7 @@ export default {
       ? [
           { from: "../../scripts/miniskydive", to: "miniskydive" },
           { from: "../../scripts/openmail", to: "openmail" },
+          { from: "../../scripts/vivibot", to: "vivibot" },
           { from: "build/vivicode-vos", to: "vivicode-vos", filter: ["vivi-vos-*"] },
           {
             from: "../../ictrek.app/runtime/skills/reimbursement",

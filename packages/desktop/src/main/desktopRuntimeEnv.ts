@@ -118,7 +118,11 @@ export async function showMiniSkydive(locale: string) {
   await viviCodeLanHost?.showMiniSkydive(getAppConfigDir(), locale, controlModelReader());
 }
 
-export function vosSidebar(owner: unknown, input: unknown, locale: string) {
+export async function vosSidebar(owner: Electron.BrowserWindow, input: unknown, locale: string) {
+  if ((input as { op?: unknown } | null)?.op === "vivibot") {
+    const { viviBotTurn } = await import("./desktopHostProcess.js");
+    return viviCodeLanHost?.vosSidebar(owner, input, locale, false, viviBotTurn(owner));
+  }
   return viviCodeLanHost?.vosSidebar(owner, input, locale);
 }
 
