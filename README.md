@@ -429,3 +429,9 @@ VOS Mail embeds the login icon and caches fingerprinted scripts and styles in th
 ## ViviBot
 
 从侧边栏选择 **ViviBot**，在右侧直接对话。选择当前桌面应用可使用本机 Agent，选择 OpenBot 可连接其服务。选择 Token Mesh 后进入设置，通过 Console 登录创建密钥或导入已有 API Key，加载并选择对话模型后保存。调用可能计费。也可配对 VOS 上的 ViviBot，复用 NAS 已配置的服务。引用当前对话会把已显示的消息插入草稿，请核对后再发送。此功能未增加宿主应用的公共 API。
+
+### ViviBot · OpenBot
+
+Without a NAS, choose OpenBot in ViviBot settings. Enter the service URL, organization ID and a key created under OpenBot Settings → API keys. Select **Load OpenBot conversations**, pick a conversation and save. Saving replaces local chat history. Console opens the separate list of linked devices. Messages are never automatically rerouted.
+
+没有 NAS 时，在 ViviBot 中选择 OpenBot，填写服务地址、组织 ID 和 OpenBot 设置里创建的 API Key。点击「加载 OpenBot 对话」，选择对话后保存。保存会替换本地对话记录。Console 入口单独查看绑定设备，消息不会自动转发。
