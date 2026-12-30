@@ -293,3 +293,5 @@ For the openmail skill, pipe reimbursement.py mail --app ID --to finance@example
 ## ViviBot
 
 Select **ViviBot** in the sidebar to chat in the main pane. Choose the host to use its configured agent, OpenBot for its service, or Token Mesh for direct chat. In Token Mesh settings sign in with Console to create a key or import an existing key, load chat models, select one and save. Calls may incur charges. For shared NAS access, pair the device with ViviBot on VOS and choose its configured connection. Quoting the current conversation inserts rendered text into the draft. Review it before sending. This integration adds no public host API.
+
+Open ViviBot in the sidebar. Choose **Run on**, then **Model**. A saved NAS account lists its V-Scheduler chat models and configured ViviBot services. Use **Manage hosts** for VOS username and password sign-in. **Connectors** manages personal grants for the desktop OpenBot organization. Return after consent to verify access. For local tasks, select App default or a model offered by the host.

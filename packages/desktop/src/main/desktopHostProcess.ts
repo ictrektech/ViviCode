@@ -930,11 +930,11 @@ export function controlModelReader() {
 }
 
 export function viviBotTurn(owner: BrowserWindow) {
-  return async (state: { id?: string }, text: string) => {
+  const request = async (state: { id?: string }, text?: string, model?: {providerId:string,modelId:string}) => {
     const child = !owner.isDestroyed() && controlHosts.get(owner.id);
     if (!child) throw Error("Host unavailable");
     const workspacePath = join(app.getPath("userData"), "ViviBot");
-    await (await import("node:fs/promises")).mkdir(workspacePath, { recursive: true, mode: 0o700 });
+    if (text) await (await import("node:fs/promises")).mkdir(workspacePath, { recursive: true, mode: 0o700 });
     return new Promise<unknown>((resolve, reject) => {
       const { port1, port2 } = new MessageChannelMain();
       const timeout = setTimeout(() => {
@@ -947,7 +947,14 @@ export function viviBotTurn(owner: BrowserWindow) {
         resolve(data);
       });
       port1.start();
-      child.postMessage({ type: "vivibot-turn", id: state.id, text, workspacePath }, [port2]);
+      child.postMessage({ type: "vivibot-turn", id: state.id, text, workspacePath, model, list: !text }, [port2]);
     });
   };
+  const turn = (state: {id?:string}, text:string, _signal:AbortSignal, model?:{providerId:string,modelId:string}) => request(state,text,model);
+  turn.models = async () => {
+    const entries = await request({});
+    if (!Array.isArray(entries)) throw Error("Unavailable");
+    return entries;
+  };
+  return turn;
 }

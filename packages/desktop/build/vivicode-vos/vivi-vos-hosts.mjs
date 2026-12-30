@@ -312,7 +312,7 @@ export async function vosSidebar(owner, input, language, manual = false, botTurn
   if (op === 'vivibot') {
     const root = app.isPackaged ? process.resourcesPath : path.resolve(moduleDir,'../../../../scripts');
     botModule ??= await import(pathToFileURL(path.join(root, 'vivibot', 'main.mjs')).href);
-    return botModule.openBot(owner, language, networkAllowed, botTurn);
+    return botModule.openBot(owner, language, networkAllowed, botTurn, {loadHosts,platformToken,hostSession,vosSidebar,conflict:h=>lan.conflicts.has(h.id)});
   }
   if (op === 'list') {
     monitorLan();
@@ -711,6 +711,7 @@ let mini;
 export function updateControlLocale(locale) {
   mailLocale = locale;
   mailModule?.updateLocale(locale);
+  botModule?.updateLocale(locale);
   mini?.updateLocale(locale);
 }
 export async function showMiniSkydive(directory, locale, reader) {

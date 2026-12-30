@@ -3284,6 +3284,16 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
     const { id, workspacePath, text } = e.data;
     try {
       if (!activeServices || ZCODE_PRODUCT_FLAVOR !== "vivicode") throw Error("Unavailable");
+      const modelSelection = e.data.model;
+      if (e.data.list || modelSelection) {
+        const { providers } = await activeServices.get(IModelSelectionService).getView();
+        const options = providers.flatMap(({providerId,providerName,models}) =>
+          models.filter(m => m.config.properties.outputFormat.supportsText)
+            .map(({modelId}) => ({label:(providerName || providerId)+" · "+modelId,value:{providerId,modelId}})));
+        if (e.data.list) {port.postMessage(options);return;}
+        if (!options.some(({value}) => value.providerId===modelSelection.providerId && value.modelId===modelSelection.modelId))
+          throw Error("Model unavailable");
+      }
       const tasks = activeServices.get(IZCodeTaskService);
       const taskId = id || (await tasks.createTask({workspacePath, projectId:null, v4Create:true})).taskId;
       if (id) await tasks.resumeTask({workspacePath, taskId});
@@ -3302,7 +3312,7 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
           if (ok) resolve(answer);
           else reject(Error("Task failed"));
         }
-        void tasks.sendPrompt({taskId,traceId,content:text,clientMode:"desktop-continuous"}).catch(()=>finish(false));
+        void tasks.sendPrompt({taskId,traceId,content:text,clientMode:"desktop-continuous",modelSelection}).catch(()=>finish(false));
       });
       port.postMessage({id:taskId,reply});
     } catch {
