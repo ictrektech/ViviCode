@@ -3303,7 +3303,10 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
         const timer = setTimeout(() => finish(false), 600000);
         const stream = tasks.onDynamicTaskEvent({workspacePath, taskId, deliveryKind:"continuous"})(event => {
           if (event.inputId && String(event.inputId) !== String(traceId)) return;
-          if (event.type === "agent_message_chunk") answer += event.content;
+          if (event.type === "agent_message_chunk") {
+            answer += event.content;
+            if (event.content) port.postMessage({ delta: event.content });
+          }
           if (event.type === "task_complete" || event.type === "task_error") finish(event.type === "task_complete");
         });
         function finish(ok:boolean) {

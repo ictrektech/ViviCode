@@ -930,7 +930,7 @@ export function controlModelReader() {
 }
 
 export function viviBotTurn(owner: BrowserWindow) {
-  const request = async (state: { id?: string }, text?: string, model?: {providerId:string,modelId:string}) => {
+  const request = async (state: { id?: string }, text?: string, model?: {providerId:string,modelId:string}, progress?: (value:string) => void) => {
     const child = !owner.isDestroyed() && controlHosts.get(owner.id);
     if (!child) throw Error("Host unavailable");
     const workspacePath = join(app.getPath("userData"), "ViviBot");
@@ -941,7 +941,13 @@ export function viviBotTurn(owner: BrowserWindow) {
         port1.close();
         reject(Error("Timed out"));
       }, 610000);
-      port1.once("message", ({ data }) => {
+      let partial = "";
+      port1.on("message", ({ data }) => {
+        if (typeof data?.delta === "string") {
+          partial = (partial + data.delta).slice(0,64000);
+          progress?.(partial);
+          return;
+        }
         clearTimeout(timeout);
         port1.close();
         resolve(data);
@@ -950,7 +956,7 @@ export function viviBotTurn(owner: BrowserWindow) {
       child.postMessage({ type: "vivibot-turn", id: state.id, text, workspacePath, model, list: !text }, [port2]);
     });
   };
-  const turn = (state: {id?:string}, text:string, _signal:AbortSignal, model?:{providerId:string,modelId:string}) => request(state,text,model);
+  const turn = (state: {id?:string}, text:string, _signal:AbortSignal, model?:{providerId:string,modelId:string}, progress?: (value:string) => void) => request(state,text,model,progress);
   turn.models = async () => {
     const entries = await request({});
     if (!Array.isArray(entries)) throw Error("Unavailable");
