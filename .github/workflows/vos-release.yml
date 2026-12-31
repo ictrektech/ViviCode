@@ -116,7 +116,7 @@ jobs:
       - name: Check desktop source
         if: matrix.platform == 'mac' && matrix.arch == 'arm64'
         run: |
-          node --test scripts/test/vivicode-lan.test.mjs scripts/test/vivicode-driver.test.mjs
+          node --test scripts/test/vivicode-lan.test.mjs scripts/test/vivicode-driver.test.mjs scripts/test/vivicode-vos-sidebar-font-size.test.mjs
           export VIVI_TEST_CERT_DIR="$(mktemp -d "$RUNNER_TEMP/vivi-tls.XXXXXXXX")"
           trap 'rm -rf "$VIVI_TEST_CERT_DIR"' EXIT
           for cert in initial replacement; do
