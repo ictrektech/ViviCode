@@ -24,3 +24,11 @@ Open ViviBot → Apps → Connectors. For a direct connection select a service, 
 Sync connection to Console shares the label, provider and MCP address where applicable. Never include secrets in labels or URLs. Other devices need a working Console connections service and a short-lived grant or fresh authorization. Disconnect separately on the device and in Console. Revoke provider access at the provider. Direct connections work independently of OpenBot. In OpenBot, open All connectors to search the organization’s available directory and add an app with permission. An API key option there still uses the organization's integration provider.
 
 On desktop a system proxy can resolve a public tool to a synthetic 198.18.0.0/15 address. The HTTPS transport permits this only for the five built-in public endpoints without credentials, using normal TLS certificate verification and no redirects. Arbitrary hosts, alternate paths and private destinations remain blocked. Verify with a real tool query and removal, then check that the old connection ID no longer works.
+
+### Saved VOS host actions
+
+Use the selected account for fixed VOS operations. A host action panel works
+without a model. Read lists locally, never carry their contents into a later
+model turn automatically. Create a new V-Office note only after explicit review,
+with no overwrite or automatic retry. Test account changes, denied requests,
+duplicate filenames, and chat with a missing scheduler.
